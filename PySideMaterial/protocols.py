@@ -3,7 +3,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from PySide6.QtWidgets import QWidget
 
-from ..type_defs import Action
+from ..definitions import Action
 
 
 @runtime_checkable

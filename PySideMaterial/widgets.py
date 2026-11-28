@@ -34,10 +34,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..converters import Interval
-from ..events import Event, StateVar, StatusHolder
-from ..filters import Filter, TextFilter
-from ..type_defs import Action, EventEmiter, IllegalExpression
+from ..core.converters import Interval
+from ..core.events import Event
+from ..core.filters import Filter, TextFilter
+from ..core.state import StateVar, StatusHolder
+from ..definitions import Action, EventEmiter, IllegalExpression
 from .mixins import (
     BoxLayoutMixin,
     ButtonMixin,

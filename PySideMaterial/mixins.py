@@ -11,8 +11,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..events import ComputedState, StateVar
-from ..type_defs import Action, Optional
+from ..core.state import ComputedState, StateVar
+from ..definitions import Action, Optional
 from .core import Stretch
 from .protocols import (
     EventEmiter,

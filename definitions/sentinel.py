@@ -1,0 +1,29 @@
+from typing import Final, Literal, Self
+
+from .aliases import Optional
+
+
+class Singleton:
+    _instance: Optional[Self] = None
+
+    def __new__(cls) -> Self:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+
+class NullType(Singleton):
+    """Sentinel class, Null is his unique instance and all instances points to it"""
+
+    def __bool__(self) -> Literal[False]:
+        return False
+
+    def __repr__(self) -> str:
+        return "Null"
+
+
+Null: Final = NullType()
+
+type Nullable[T] = T | NullType
+
+__all__ = ["Nullable", "Singleton", "Null", "NullType"]

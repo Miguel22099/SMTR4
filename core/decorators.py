@@ -3,7 +3,7 @@ from collections.abc import Callable
 from functools import wraps
 from typing import Concatenate
 
-from .type_defs import Action
+from ..definitions import Action
 
 logging.basicConfig(level=logging.DEBUG, format="%(levelname)s:%(name)s:%(message)s")
 
@@ -103,3 +103,13 @@ def debug[**P, T](func: Callable[P, T]) -> Callable[P, T]:
         return val
 
     return inner
+
+
+__all__ = [
+    "debug",
+    "frozen",
+    "intercept_method_call",
+    "intercept_methods",
+    "intercept_return",
+    "partial_frozen",
+]

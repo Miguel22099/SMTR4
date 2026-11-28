@@ -3,7 +3,7 @@ from dataclasses import fields, is_dataclass
 from types import UnionType
 from typing import Any, Union, get_args, get_origin
 
-from ..type_defs import HasId
+from ..definitions import HasId
 
 
 class SQLite_Repository[T: HasId]:
@@ -77,3 +77,6 @@ class SQLite_Repository[T: HasId]:
 
     def close(self) -> None:
         self._connection.close()
+
+
+__all__ = ["SQLite_Repository"]

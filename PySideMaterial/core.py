@@ -5,7 +5,7 @@ from typing import Concatenate, TypeVar
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from ..decorators import partial_frozen
+from ..core.decorators import partial_frozen
 from .protocols import ObjectProperty as o_property
 
 W = TypeVar("W", bound=QWidget)

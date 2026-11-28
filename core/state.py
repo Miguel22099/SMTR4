@@ -1,72 +1,10 @@
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from functools import wraps
 from types import TracebackType
-from typing import Any, Concatenate
+from typing import Any
 
+from ..definitions import Action, EventEmiter, Null, SupportsComparison
 from .converters import Interval
-from .decorators import intercept_methods
-from .type_defs import Action, EventEmiter, Null, SupportsComparison
-
-
-class Event[**P]:
-    def __init__(self) -> None:
-        self._listeners: list[Action[P]] = []
-
-    def connect(self, listener: Action[P]) -> None:
-        self._listeners.append(listener)
-
-    def connect_cast[S](
-        self, listener: Action[[S]], converter: Callable[P, S]
-    ) -> Action[P]:
-
-        def cast(*args: P.args, **kwargs: P.kwargs) -> None:
-            data = converter(*args, **kwargs)
-            listener(data)
-
-        self.connect(cast)
-        return cast
-
-    def disconnect(self, slot: Action[P]) -> None:
-        try:
-            self._listeners.remove(slot)
-        except ValueError:
-            ...
-
-    def disconnect_all(self) -> None:
-        self._listeners.clear()
-
-    def emit(self, *args: P.args, **kwargs: P.kwargs) -> None:
-        for listener in self._listeners[:]:
-            listener(*args, **kwargs)
-
-
-class SimpleEvent[T]:
-    def __init__(self) -> None:
-        self._listeners: list[Action[T]] = []
-
-    def connect(self, listener: Action[T]) -> None:
-        self._listeners.append(listener)
-
-    def emit(self, val: T) -> None:
-        for listener in self._listeners[:]:
-            listener(val)
-
-    def trigger[**P, S](
-        self, func: Callable[Concatenate[T, P], S]
-    ) -> Callable[Concatenate[T, P], S]:
-        @wraps(func)
-        def emiter(s: T, *args: P.args, **kwargs: P.kwargs) -> S:
-            val = func(s, *args, **kwargs)
-            self.emit(s)
-            return val
-
-        return emiter
-
-    def disconnect(self, slot: Action[T]) -> None:
-        try:
-            self._listeners.remove(slot)
-        except ValueError:
-            ...
 
 
 class StateVar[S]:
@@ -198,33 +136,6 @@ class StatusHolder[S]:
         self.value = new
 
 
-@intercept_methods(
-    "append",
-    "extend",
-    "remove",
-    "pop",
-    "insert",
-    "clear",
-    "sort",
-    "__setitem__",
-    "__delitem__",
-    "__iadd__",
-    "__imul__",
-    "reverse",
-)
-class MutableList[T](list[T]):
-    def __init__(
-        self,
-        data: Iterable[T] | None = None,
-    ):
-        super().__init__(data or ())
-        self._event = Event[[MutableList[T]]]()
-
-    @property
-    def contentChanged(self) -> Event[["MutableList[T]"]]:
-        return self._event
-
-
 def _silence(*_args: Any, **_kwargs: Any) -> None: ...
 
 
@@ -243,3 +154,15 @@ class SilencedSignal:
         exc_tb: TracebackType | None,
     ) -> None:
         self._event.emit = self._ev
+
+
+__all__ = [
+    "ChainedState",
+    "ComputedState",
+    "IntervalStateVar",
+    "Remember",
+    "SilencedSignal",
+    "StateVar",
+    "StateVarTuple",
+    "StatusHolder",
+]
