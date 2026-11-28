@@ -1,9 +1,10 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Concatenate, TypeVar
+from enum import StrEnum
+from typing import Any, Concatenate, TypeVar, cast
 
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
 from ..core.decorators import partial_frozen
 from .protocols import ObjectProperty as o_property
@@ -13,8 +14,17 @@ W = TypeVar("W", bound=QWidget)
 
 def _object_property_factory[**P, L: QWidget](
     func: Callable[Concatenate[L, P], L],
-) -> Callable[P, o_property[L]]:
-    return partial_frozen(func)
+) -> Callable[P, o_property]:
+    return cast(Callable[P, o_property], partial_frozen(func))
+
+
+def ignore_args_exec[**P, R](
+    func: Callable[P, R], *args: P.args, **kwargs: P.kwargs
+) -> Callable[..., R]:
+    def wrapper(*_args: Any, **_kwargs: Any) -> R:
+        return func(*args, **kwargs)
+
+    return wrapper
 
 
 class Font(QFont):
@@ -23,6 +33,29 @@ class Font(QFont):
         self.setBold(bold)
         self.setFamily(family)
         self.setPointSize(size)
+
+
+class Styles(StrEnum):
+    Bottom_Bar_Button = """
+            BottomBarButton {
+                background-color: transparent;
+                border: none;
+                border-radius: 0px;
+                padding: 8px 9px;
+            }
+
+            BottomBarButton:hover {
+                background-color: rgba(128, 128, 128, 35);
+            }
+
+            BottomBarButton:pressed {
+                background-color: rgba(128, 128, 128, 65);
+            }
+        """
+
+    @classmethod
+    def apply(cls, app: QApplication) -> None:
+        app.setStyleSheet("\n".join(style.value for style in cls))
 
 
 @dataclass(frozen=True, slots=True)

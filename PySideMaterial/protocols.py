@@ -43,4 +43,4 @@ class SupportsRichTextChanged(Protocol):
     def toPlainText(self) -> str: ...
 
 
-type ObjectProperty[W: QWidget] = Callable[[W], W]
+type ObjectProperty = Callable[[QWidget], QWidget]

@@ -2,7 +2,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, Literal, Self, cast
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QKeySequence, QPixmap
+from PySide6.QtGui import QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractItemView,
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
+    QSizePolicy,
     QStackedLayout,
     QTableWidget,
     QTableWidgetItem,
@@ -39,6 +40,7 @@ from ..core.events import Event
 from ..core.filters import Filter, TextFilter
 from ..core.state import StateVar, StatusHolder
 from ..definitions import Action, EventEmiter, IllegalExpression
+from .core import Stretch, ignore_args_exec
 from .mixins import (
     BoxLayoutMixin,
     ButtonMixin,
@@ -591,7 +593,7 @@ class _OptionGroup(MWidget):
         else:
             self._layout.addWidget(button)
 
-    def _on_toggled(self, checked: bool) -> None:
+    def _on_toggled(self, checked: bool) -> None:  # pyright: ignore[reportUnusedParameter]
         self.anyChecked.set_value(any(btn.isChecked() for btn in self._buttons))
 
     def clearOn(self, event: Any) -> Self:
@@ -729,7 +731,10 @@ class Dropdown[T = None](QComboBox, WidgetPropsMixin):
         return self
 
     def onDataChange(self, action: Action[[T | None]]) -> Self:
-        self.currentIndexChanged.connect(lambda _: action(self.selectedData))
+        def execute(_: Any) -> None:
+            action(self.selectedData)
+
+        self.currentIndexChanged.connect(execute)
         return self
 
     def onTextChange(self, action: Action[[str]]) -> Self:
@@ -768,7 +773,7 @@ class Menu(QMenu, WidgetPropsMixin):
             act.setShortcut(QKeySequence(shortcut))
         act.setCheckable(checkable)
         if on_trigger is not None:
-            act.triggered.connect(lambda *_: on_trigger())
+            act.triggered.connect(ignore_args_exec(on_trigger))
         return self
 
     def toggleAction(
@@ -802,6 +807,50 @@ class MenuBar(QMenuBar, WidgetPropsMixin):
         super().__init__(parent)
         for menu in menus:
             self.addMenu(menu)
+
+
+class BottomBarButton(Button):
+    def __init__(
+        self,
+        text: str = "",
+        icon: QPixmap | QIcon | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(text, parent)
+        if icon is not None:
+            self.setIcon(icon)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.setObjectName("BottomBarButton")
+
+
+class BottomBar(MWidget):
+    def __init__(
+        self,
+        leftButtons: Sequence[BottomBarButton],
+        rightButtons: Sequence[BottomBarButton],
+        *,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.withAlignment(Qt.AlignmentFlag.AlignBottom)
+        self.withLayout(
+            Row(
+                *map(
+                    lambda left: left.withAlignment(Qt.AlignmentFlag.AlignLeft),
+                    leftButtons,
+                ),
+                Stretch(),
+                *map(
+                    lambda right: right.withAlignment(Qt.AlignmentFlag.AlignLeft),
+                    rightButtons,
+                ),
+                margins=(5, 5, 5, 5),
+                spacing=2,
+            )
+        )
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.MinimumExpanding
+        )
 
 
 class TemporalScreen(MWidget):

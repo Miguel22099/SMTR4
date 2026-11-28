@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QApplication,
     QBoxLayout,
     QLayout,
     QSizePolicy,
@@ -13,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from ..core.state import ComputedState, StateVar
 from ..definitions import Action, Optional
-from .core import Stretch
+from .core import Stretch, Styles, ignore_args_exec
 from .protocols import (
     EventEmiter,
     ObjectProperty,
@@ -58,10 +59,6 @@ class BoxLayoutMixin:
                     self.addSpacerItem(item)
                 case Stretch():
                     self.addStretch(item.val)
-                case _:
-                    raise TypeError(
-                        f"Elemento no soportado en el layout: {type(item).__name__}"
-                    )
 
     @classmethod
     def withProperties[T](cls: type[T], *properties: ObjectProperty) -> type[T]:
@@ -101,9 +98,9 @@ class WidgetPropsMixin:
 
         sub = event.connect(_safe_callback)
         if callable(sub):
-            w.destroyed.connect(lambda *_: sub())
+            w.destroyed.connect(ignore_args_exec(sub))
         elif hasattr(event, "disconnect"):
-            w.destroyed.connect(lambda *_: event.disconnect(_safe_callback))
+            w.destroyed.connect(ignore_args_exec(event.disconnect, _safe_callback))
 
     def withLayout(self, layout: QLayout) -> Self:
         w = self._widget
@@ -116,7 +113,7 @@ class WidgetPropsMixin:
         return self
 
     def withStretch(self, stretch: int) -> Self:
-        self._stretch = stretch
+        setattr(self, "_stretch", stretch)
         return self
 
     def withWidgetName(self, name: str) -> Self:
@@ -191,7 +188,7 @@ class WidgetPropsMixin:
 
     def withAlignment(self, alignment: Qt.AlignmentFlag) -> Self:
         """Alignment used when this widget is placed inside a Row or Column."""
-        self._alignment = alignment
+        setattr(self, "_alignment", alignment)
         return self
 
     def bordered(
@@ -259,6 +256,27 @@ class WidgetPropsMixin:
         return self
 
     @classmethod
+    def runApp(cls) -> None:
+        app = QApplication.instance()
+        owns_app = app is None
+
+        if owns_app:
+            app = QApplication([])
+
+        if not isinstance(app, QApplication):
+            raise RuntimeError("An existing QApplication is required")
+
+        app.setQuitOnLastWindowClosed(False)
+
+        cls._app_instance = app
+        w = cast(QWidget, cast(object, cls()))
+        w.show()
+
+        Styles.apply(app)
+        if owns_app:
+            app.exec()
+
+    @classmethod
     def withProperties[T](
         cls: type[T], object_name: str, *properties: ObjectProperty
     ) -> type[T]:
@@ -306,12 +324,12 @@ class ButtonMixin(WidgetPropsMixin):
 
 class SetTextMixin(WidgetPropsMixin):
     def textBy(self, event: Subscribable[str]) -> Self:
-        target = cast(SupportsSetText, self)
+        target = cast(SupportsSetText, cast(object, self))
         self._bind(event, target.setText)
         return self
 
     def clear(self) -> None:
-        target = cast(SupportsSetText, self)
+        target = cast(SupportsSetText, cast(object, self))
         target.setText("")
 
     clean = clear
@@ -319,31 +337,31 @@ class SetTextMixin(WidgetPropsMixin):
 
 class LineTextMixin(SetTextMixin):
     def writeOn(self, state: StateVar[str]) -> Self:
-        target = cast(SupportsStrTextChanged, self)
+        target = cast(SupportsStrTextChanged, cast(object, self))
         target.textChanged.connect(state.set_value)
         return self
 
 
 class RichTextMixin(SetTextMixin):
     def writeOn(self, state: StateVar[str]) -> Self:
-        target = cast(SupportsRichTextChanged, self)
+        target = cast(SupportsRichTextChanged, cast(object, self))
         target.textChanged.connect(lambda: state.set_value(target.toPlainText()))
         return self
 
 
 class CheckableMixin(ButtonMixin):
     def checkBy(self, event: Subscribable[bool]) -> Self:
-        target = cast(SupportsSetChecked, self)
+        target = cast(SupportsSetChecked, cast(object, self))
         self._bind(event, target.setChecked)
         return self
 
     def checkOn(self, event: EventEmiter[bool]) -> Self:
-        target = cast(SupportsSetChecked, self)
+        target = cast(SupportsSetChecked, cast(object, self))
         target.toggled.connect(event.emit)
         return self
 
     def clear(self) -> None:
-        target = cast(SupportsSetChecked, self)
+        target = cast(SupportsSetChecked, cast(object, self))
         target.setChecked(False)
 
     clean = clear
