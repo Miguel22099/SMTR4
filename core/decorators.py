@@ -1,9 +1,10 @@
 import logging
 from collections.abc import Callable
 from functools import wraps
-from typing import Concatenate
+from typing import Any, Concatenate
 
 from ..definitions import Action
+from ..definitions.protocols import FunctionWithExtras
 
 logging.basicConfig(level=logging.DEBUG, format="%(levelname)s:%(name)s:%(message)s")
 
@@ -105,6 +106,44 @@ def debug[**P, T](func: Callable[P, T]) -> Callable[P, T]:
     return inner
 
 
+def garbage_collector[**P, R](func: Callable[P, R]) -> FunctionWithExtras[P, R]:
+    @wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> R:
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+def after_init[T](func: Callable[[T], None]) -> Callable[[type[T]], type[T]]:
+    def decorator(cls: type[T]) -> type[T]:
+        original_init = cls.__init__
+
+        @wraps(original_init)
+        def __init__(self: T, *args: Any, **kwargs: Any) -> None:
+            original_init(self, *args, **kwargs)
+            func(self)
+
+        setattr(cls, "__init__", __init__)
+        return cls
+
+    return decorator
+
+
+def after_call[**P, R](
+    func: Callable[Concatenate[R, P], Any],
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    def decorator(func2: Callable[P, R]) -> Callable[P, R]:
+        @wraps(func)
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            val = func2(*args, **kwargs)
+            func(val, *args, **kwargs)
+            return val
+
+        return wrapper
+
+    return decorator
+
+
 __all__ = [
     "debug",
     "frozen",
@@ -112,4 +151,5 @@ __all__ = [
     "intercept_methods",
     "intercept_return",
     "partial_frozen",
+    "after_init",
 ]

@@ -1,4 +1,4 @@
-from typing import Any, Protocol, Self, runtime_checkable
+from typing import Any, Protocol, Self, overload, runtime_checkable
 
 from .aliases import Action
 
@@ -36,6 +36,13 @@ class SupportsComparison(Protocol):
     def __eq__(self, value: Any, /) -> bool: ...
     def __gt__(self, value: Any, /) -> bool: ...
     def __lt__(self, value: Any, /) -> bool: ...
+
+
+class FunctionWithExtras[**P, R](Protocol):
+    @overload
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R: ...
+    @overload
+    def __call__(self, *args: Any, **kwargs: Any) -> R: ...
 
 
 __all__ = [

@@ -1,7 +1,3 @@
-from .json_repo import Json_list, Json_Repository, Single_Json_Saver
+from .json_repo import Json_list, Json_Repository, JsonModel, Single_Json_Saver
 
-__all__ = [
-    "Json_Repository",
-    "Single_Json_Saver",
-    "Json_list",
-]
+__all__ = ["Json_Repository", "Single_Json_Saver", "Json_list", "JsonModel"]
