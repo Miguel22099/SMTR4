@@ -205,7 +205,7 @@ class Signal[**P]:
     while the value lives in the regular dataclass field (``title``).
     """
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str | None = None) -> None:
         self.name = name
 
     def connect(self, slot: Callable[P, Any]):
@@ -244,7 +244,8 @@ def Mutable[T](cls: type[T]) -> type[T]:
         return cls
 
     for name, signal in signals.items():
-        setattr(cls, signal.name, _make_property(name, signal.name))
+        if signal.name is not None:
+            setattr(cls, signal.name, _make_property(name, signal.name))
 
     def init_events(self: Any) -> None:
         for name in signals:
