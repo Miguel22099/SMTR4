@@ -12,17 +12,35 @@ type EventMessage[T, **R = []] = Holder[T] | Transaction[T, R]
 
 @dataclass(slots=True, frozen=True)
 class Transaction[T, **R = []]:
+    """Emitted value paired with a reply callback.
+
+    Listeners can call ``respond`` to answer back to whoever emitted the
+    transaction (request/response over an event).
+    """
+
     value: T
     respond: Action[R]
 
 
 @dataclass(slots=True, frozen=True)
 class Holder[T]:
+    """Plain envelope around an emitted value.
+
+    ``MessageEvent`` uses it for fire-and-forget emissions, so listeners always
+    receive a uniform package (``Holder`` or ``Transaction``).
+    """
+
     value: T
 
 
-@dataclass(slots=True, frozen=True)
+@dataclass(eq=False)
 class MessageEvent[T, **R = []]:
+    """Event whose listeners receive a package (``Holder``/``Transaction``).
+
+    ``emit`` sends a value (or a tuple when several values are given); use
+    ``transact`` when listeners must be able to respond.
+    """
+
     _listeners: list[Action[EventMessage[T, R]]] = field(
         init=False, default_factory=list
     )
@@ -55,8 +73,15 @@ class MessageEvent[T, **R = []]:
             listener(package)
 
 
-@dataclass(slots=True, frozen=True)
+@dataclass(eq=False)
 class Event[**P]:
+    """Typed multicast callback.
+
+    Listeners receive exactly the positional/keyword arguments passed to
+    ``emit``. ``connect_cast`` lets a listener subscribe to a narrower type by
+    converting the emitted arguments first.
+    """
+
     _listeners: list[Action[P]] = field(init=False, default_factory=list)
 
     def connect(self, listener: Action[P]) -> None:
@@ -86,8 +111,15 @@ class Event[**P]:
             listener(*args, **kwargs)
 
 
-@dataclass(slots=True, frozen=True)
+@dataclass(eq=False)
 class SimpleEvent[T]:
+    """Single-value event with a ``trigger`` helper.
+
+    Decorating a method with ``@event.trigger`` emits the instance (``self``)
+    every time the method runs, which is handy to broadcast "this changed"
+    signals.
+    """
+
     _listeners: list[Action[T]] = field(init=False, default_factory=list)
 
     def connect(self, listener: Action[T]) -> None:

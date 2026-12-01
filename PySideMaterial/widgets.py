@@ -58,7 +58,8 @@ type GroupLayout = QVBoxLayout | QHBoxLayout | QGridLayout
 type DropdownItem[T] = str | tuple[str, T]
 
 
-class MWidget(QWidget, WidgetPropsMixin): ...
+class MWidget(QWidget, WidgetPropsMixin):
+    """Bare ``QWidget`` with the fluent configuration mixin attached."""
 
 
 class Container(QWidget, WidgetPropsMixin):
@@ -281,6 +282,8 @@ class Tree(QTreeWidget, WidgetPropsMixin):
 
 
 class Row(BoxLayoutMixin, QHBoxLayout):
+    """Horizontal box layout with one-shot ``setup`` of its children."""
+
     def __init__(
         self,
         *items: LayoutItem,
@@ -293,6 +296,8 @@ class Row(BoxLayoutMixin, QHBoxLayout):
 
 
 class Column(BoxLayoutMixin, QVBoxLayout):
+    """Vertical box layout with one-shot ``setup`` of its children."""
+
     def __init__(
         self,
         *items: LayoutItem,
@@ -304,13 +309,17 @@ class Column(BoxLayoutMixin, QVBoxLayout):
         self.setup(*items, spacing=spacing, stretch=stretch, margins=margins)
 
 
-class Label(QLabel, SetTextMixin): ...
+class Label(QLabel, SetTextMixin):
+    """QLabel whose text can be bound to an event."""
 
 
-class Button(QPushButton, SetTextMixin, ButtonMixin): ...
+class Button(QPushButton, SetTextMixin, ButtonMixin):
+    """Push button with chainable text and click helpers."""
 
 
 class LineEdit(QLineEdit, LineTextMixin):
+    """Single-line input with length limits and input filtering."""
+
     def withMaxLength(self, length: int) -> Self:
         self.setMaxLength(length)
         return self
@@ -337,29 +346,41 @@ class LineEdit(QLineEdit, LineTextMixin):
 
 
 class TextEdit(QTextEdit, RichTextMixin):
+    """Rich text editor with a text-changed callback."""
+
     def onTextChanged(self, action: Action[[str]]) -> Self:
         self.textChanged.connect(action)
         return self
 
 
 class PlainTextEdit(QPlainTextEdit, RichTextMixin):
+    """Plain text editor with a text-changed callback."""
+
     def onTextChanged(self, action: Action[[str]]) -> Self:
         self.textChanged.connect(action)
         return self
 
 
 class Image(QLabel, WidgetPropsMixin):
+    """Static image rendered from a ``QPixmap``."""
+
     def __init__(self, image: QPixmap, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setPixmap(image)
 
 
 class ImageState(QLabel, WidgetPropsMixin):
+    """Image widget that shows one frame out of a fixed sequence.
+
+    ``setIndex`` clamps the index into range, swaps the pixmap and emits
+    ``indexChanged`` with the effective index.
+    """
+
     def __init__(
         self, images: Sequence[QPixmap], parent: QWidget | None = None
     ) -> None:
         if not images:
-            raise ValueError("ImageState requiere al menos una imagen.")
+            raise ValueError("ImageState requires at least one image.")
         super().__init__(parent)
         self._images = images
         self.setPixmap(images[0])
@@ -373,26 +394,32 @@ class ImageState(QLabel, WidgetPropsMixin):
 
 
 class InteractiveImage(QLabel, WidgetPropsMixin):
+    """Image that scales incoming paths/pixmaps and keeps the current image state."""
+
     def __init__(self, scale_x: int = 100, scale_y: int = 200) -> None:
         super().__init__()
         self.currentImage = StateVar[None | QPixmap](None)
         self.x_scale = scale_x
         self.y_scale = scale_y
 
-    def imagePathBy(self, path_gestor: EventEmiter[str]) -> Self:
-        path_gestor.connect(
+    def imagePathBy(self, path_emitter: EventEmiter[str]) -> Self:
+        """Loads the image from every path emitted by ``path_emitter``."""
+        path_emitter.connect(
             lambda x: self.setPixmap(QPixmap(x).scaled(self.x_scale, self.y_scale))
         )
         return self
 
-    def pixmapBy(self, pixmap_gestor: EventEmiter[QPixmap]) -> Self:
-        pixmap_gestor.connect(
+    def pixmapBy(self, pixmap_emitter: EventEmiter[QPixmap]) -> Self:
+        """Displays a scaled copy of every pixmap emitted by ``pixmap_emitter``."""
+        pixmap_emitter.connect(
             lambda x: self.setPixmap(x.scaled(self.x_scale, self.y_scale))
         )
         return self
 
 
 class CheckBox(QCheckBox, CheckableMixin, SetTextMixin):
+    """Checkbox with toggle and tri-state change callbacks."""
+
     def onCheck(self, action: Action[[bool]]) -> Self:
         self.toggled.connect(action)
         return self
@@ -403,6 +430,13 @@ class CheckBox(QCheckBox, CheckableMixin, SetTextMixin):
 
 
 class ScreenManager(MWidget):
+    """Wizard-like screen stack backed by a ``QStackedLayout``.
+
+    Screens can be eager widgets or factories created lazily on first visit;
+    lazily created screens are discarded when navigating backwards so they get a
+    fresh instance when revisited. ``indexChanged`` reports every move.
+    """
+
     def __init__(self, *screens: ScreenEntry, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
@@ -513,6 +547,13 @@ class ScreenManager(MWidget):
 
 
 class Survey(MWidget):
+    """Form of labelled fields that tracks the overall fill state.
+
+    String entries in ``content`` become labelled ``LineEdit`` widgets. Every
+    registered line edit feeds a ``StateVar`` and the ``anyTextFieldFilled`` /
+    ``allTextFieldFilled`` events when the form changes.
+    """
+
     def __init__(
         self,
         *content: FormEntry,
@@ -557,7 +598,7 @@ class Survey(MWidget):
 
 
 class _OptionGroup(MWidget):
-    """Base compartida para grupos de botones seleccionables."""
+    """Shared base for groups of selectable buttons (checkbox/radio)."""
 
     def __init__(
         self,
@@ -606,6 +647,12 @@ class _OptionGroup(MWidget):
 
 
 class CheckBoxGroup(_OptionGroup):
+    """Group of independent checkboxes.
+
+    Exposes per-item ``checkStatus``, ``anyChecked``/``allChecked`` states and
+    ``selectedIndex`` with the checked positions.
+    """
+
     def __init__(
         self,
         *names: str,
@@ -646,6 +693,12 @@ class CheckBoxGroup(_OptionGroup):
 
 
 class RadioGroup(_OptionGroup):
+    """Mutually-exclusive radio buttons.
+
+    ``selectedIndex`` returns the checked index (or ``None``) and
+    ``indexChanged`` emits it whenever the selection changes.
+    """
+
     def __init__(
         self,
         *names: str,
@@ -691,6 +744,12 @@ class RadioGroup(_OptionGroup):
 
 
 class Dropdown[T = None](QComboBox, WidgetPropsMixin):
+    """Combo box that can carry an arbitrary payload per option.
+
+    Items added as ``str`` get no payload; ``(label, data)`` tuples attach one,
+    readable through ``selectedData``/``dataAt``.
+    """
+
     def __init__(
         self,
         *content: DropdownItem[T],
@@ -758,7 +817,7 @@ class Dropdown[T = None](QComboBox, WidgetPropsMixin):
 
 
 class Menu(QMenu, WidgetPropsMixin):
-    """Dropdown menu chainable actions, separators and submenus."""
+    """Dropdown menu built with chainable actions, separators and submenus."""
 
     def action(
         self,
@@ -803,6 +862,8 @@ class Menu(QMenu, WidgetPropsMixin):
 
 
 class MenuBar(QMenuBar, WidgetPropsMixin):
+    """Menu bar preloaded with the given ``Menu`` instances."""
+
     def __init__(self, *menus: Menu, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         for menu in menus:
@@ -810,6 +871,8 @@ class MenuBar(QMenuBar, WidgetPropsMixin):
 
 
 class BottomBarButton(Button):
+    """Compact button styled for use inside a ``BottomBar``."""
+
     def __init__(
         self,
         text: str = "",
@@ -824,6 +887,8 @@ class BottomBarButton(Button):
 
 
 class BottomBar(MWidget):
+    """Bottom-aligned row with left and right button groups separated by a stretch."""
+
     def __init__(
         self,
         leftButtons: Sequence[BottomBarButton],
@@ -854,6 +919,12 @@ class BottomBar(MWidget):
 
 
 class TemporalScreen(MWidget):
+    """Screen that deletes itself after ``life_time`` ms.
+
+    ``lifeTimeFinished`` fires right before the widget destroys itself, giving
+    listeners a last chance to react (e.g. navigate away).
+    """
+
     def __init__(self, layout: QBoxLayout, life_time: int) -> None:
         super().__init__()
         self.setLayout(layout)
@@ -879,6 +950,12 @@ class TemporalScreen(MWidget):
 
 
 class MainWindow(QMainWindow, WidgetPropsMixin):
+    """Main window with chainable menu/central-widget helpers.
+
+    Unlike other widgets, the layout cannot be replaced here; set the central
+    widget with ``withCentralWidget`` instead.
+    """
+
     def withMenu(self, menu: MenuBar) -> Self:
         self.setMenuBar(menu)
         return self

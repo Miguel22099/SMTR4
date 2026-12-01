@@ -7,6 +7,12 @@ from ..definitions import HasId
 
 
 class SQLite_Repository[T: HasId]:
+    """SQLite persistence for dataclasses that expose an integer ``id``.
+
+    The table is created (if missing) from the dataclass fields; ``id`` becomes
+    the primary key and ``save`` upserts every row in a single transaction.
+    """
+
     def __init__(self, owner: type[T], database: str, table: str):
         if not is_dataclass(owner):
             raise ValueError("owner must be a dataclass")

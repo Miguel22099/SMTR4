@@ -12,6 +12,8 @@ logging.basicConfig(level=logging.DEBUG, format="%(levelname)s:%(name)s:%(messag
 def intercept_method_call[**P, S, R](
     self_action: Action[[S]] | None = None,
 ):
+    """Runs ``self_action(self)`` after every call to the decorated method."""
+
     def decorator(
         func: Callable[Concatenate[S, P], R],
     ) -> Callable[Concatenate[S, P], R]:
@@ -30,6 +32,8 @@ def intercept_method_call[**P, S, R](
 
 
 def intercept_return[**P, S](action: Action[[S]]):
+    """Passes the decorated function's return value to ``action``, then returns it."""
+
     def decorator(func: Callable[P, S]) -> Callable[P, S]:
         @wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> S:
@@ -46,6 +50,12 @@ def intercept_methods[T](
     *method_names: str,
     event_name: str = "_event",
 ) -> Callable[[type[T]], type[T]]:
+    """Class decorator: emits ``self.<event_name>`` after each listed method.
+
+    Missing or non-callable attributes are ignored, so it is safe to list
+    methods that a subclass may not define.
+    """
+
     def wrapper(cls: type[T]) -> type[T]:
 
         def create_wrapper[**P, S](
@@ -71,6 +81,12 @@ def intercept_methods[T](
 
 
 def frozen[**P, T](func: Callable[P, T]) -> Callable[P, Callable[[], T]]:
+    """Fix all arguments of ``func`` and return a zero-argument callable.
+
+    Handy to store a deferred call: ``task = frozen(work)(a, b)`` then
+    ``task()`` later.
+    """
+
     def inner(*args: P.args, **kwargs: P.kwargs) -> Callable[[], T]:
         def manager() -> T:
             return func(*args, **kwargs)
@@ -83,6 +99,12 @@ def frozen[**P, T](func: Callable[P, T]) -> Callable[P, Callable[[], T]]:
 def partial_frozen[**P, T, L](
     func: Callable[Concatenate[L, P], T],
 ) -> Callable[P, Callable[[L], T]]:
+    """Like :func:`frozen` but leaves the first argument open.
+
+    ``partial_frozen(func)(a, b)`` returns a callable awaiting the leading
+    argument, e.g. a widget factory that still needs the instance.
+    """
+
     def inner(*args: P.args, **kwargs: P.kwargs) -> Callable[[L], T]:
         def manager(val: L) -> T:
             return func(val, *args, **kwargs)
@@ -93,6 +115,10 @@ def partial_frozen[**P, T, L](
 
 
 def debug[**P, T](func: Callable[P, T]) -> Callable[P, T]:
+    """Logs the function name, arguments and result at DEBUG level.
+
+    Arguments and results are logged verbatim, so avoid it on sensitive data.
+    """
     logger = logging.getLogger(func.__module__)
 
     def inner(*args: P.args, **kwargs: P.kwargs) -> T:
@@ -115,6 +141,8 @@ def garbage_collector[**P, R](func: Callable[P, R]) -> FunctionWithExtras[P, R]:
 
 
 def after_init[T](func: Callable[[T], None]) -> Callable[[type[T]], type[T]]:
+    """Class decorator: calls ``func(self)`` right after ``__init__`` runs."""
+
     def decorator(cls: type[T]) -> type[T]:
         original_init = cls.__init__
 
@@ -129,9 +157,32 @@ def after_init[T](func: Callable[[T], None]) -> Callable[[type[T]], type[T]]:
     return decorator
 
 
+def before_init[T](func: Callable[[T], None]) -> Callable[[type[T]], type[T]]:
+    """Class decorator: calls ``func(self)`` right before ``__init__`` runs.
+
+    Useful to set up state that the real ``__init__`` (or dataclass-generated
+    one) expects to already exist.
+    """
+
+    def decorator(cls: type[T]) -> type[T]:
+        original_init = cls.__init__
+
+        @wraps(original_init)
+        def __init__(self: T, *args: Any, **kwargs: Any) -> None:
+            func(self)
+            original_init(self, *args, **kwargs)
+
+        setattr(cls, "__init__", __init__)
+        return cls
+
+    return decorator
+
+
 def after_call[**P, R](
     func: Callable[Concatenate[R, P], Any],
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Decorator factory that runs ``func(result, *args, **kwargs)`` after the call."""
+
     def decorator(func2: Callable[P, R]) -> Callable[P, R]:
         @wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -152,4 +203,5 @@ __all__ = [
     "intercept_return",
     "partial_frozen",
     "after_init",
+    "before_init",
 ]

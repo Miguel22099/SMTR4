@@ -25,6 +25,8 @@ def safe_convert[T, R](
 
 
 def coerce_in[S: SupportsComparison](val: S, min: S, max: S) -> S:
+    """Clamp ``val`` into the inclusive range ``[min, max]``."""
+
     if val < min:
         return min
     if val > max:
@@ -34,6 +36,12 @@ def coerce_in[S: SupportsComparison](val: S, min: S, max: S) -> S:
 
 @dataclass(slots=True, frozen=True)
 class Converter[T, R]:
+    """Callable wrapper around a converter that returns a default on failure.
+
+    Calling it with invalid input yields ``default`` (``Null`` unless given)
+    instead of raising ``ValueError``/``TypeError``.
+    """
+
     _converter: Callable[[R], T]
 
     @overload
@@ -60,6 +68,8 @@ class Converter[T, R]:
 
 @dataclass(slots=True, frozen=True)
 class Caster[T, R]:
+    """Converts only when needed: values already of the target type pass through."""
+
     _target: type[R]
     _converter: Callable[[T], R]
 
@@ -71,6 +81,13 @@ class Caster[T, R]:
 
 @dataclass(slots=True, frozen=True)
 class Pipe[*Ts, R]:
+    """Callable pipeline; chain steps with ``|``.
+
+    A step that returns a tuple is unpacked as positional arguments for the
+    next step, so ``Pipe(f)(x) | g`` calls ``g(f(x))`` (or ``g(*f(x))`` when
+    ``f`` returns a tuple).
+    """
+
     func: Callable[[*Ts], R]
 
     def __call__(self, *args: *Ts) -> R:
@@ -102,6 +119,12 @@ class Pipe[*Ts, R]:
 
 @dataclass(slots=True, frozen=True)
 class Interval[S: SupportsComparison]:
+    """Inclusive numeric range.
+
+    ``x in interval`` is True for values between ``min`` and ``max`` inclusive;
+    ``fit_interval`` clamps a value into the range.
+    """
+
     min: S
     max: S
 

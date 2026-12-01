@@ -6,6 +6,8 @@ from .events import Event
 
 
 class ID_Generator:
+    """Monotonic integer id generator, starting at ``begin``."""
+
     __slots__ = ["_counter"]
 
     def __init__(self, begin: int = 0) -> None:
@@ -22,6 +24,12 @@ class ID_Generator:
 
 
 class Name_Generator:
+    """Random person-name generator.
+
+    Pass a seeded ``random.Random`` for reproducible output; otherwise a fresh
+    unseeded instance is used.
+    """
+
     NAMES = (
         "Miguel",
         "Daniel",
@@ -76,6 +84,8 @@ class Name_Generator:
 
 
 class Phone_Generator:
+    """Random 10-digit phone number generator (Colombian-style, starts with 3)."""
+
     def __init__(self, seed: random.Random | None = None) -> None:
         self._seed = seed or random.Random()
 
@@ -87,6 +97,13 @@ class Phone_Generator:
 
 
 class Counter:
+    """Resetting counter that fires ``finished`` once it reaches ``finish``.
+
+    ``finish=-1`` disables the limit and the counter just keeps growing. On
+    reaching the limit ``finished`` is emitted and the count wraps to
+    ``begin`` (the value returned is ``finish``).
+    """
+
     def __init__(
         self,
         begin: int = 0,

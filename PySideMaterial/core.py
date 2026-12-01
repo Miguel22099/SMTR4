@@ -28,6 +28,8 @@ def ignore_args_exec[**P, R](
 
 
 class Font(QFont):
+    """Convenience ``QFont`` built from family, size and a bold flag in one call."""
+
     def __init__(self, family: str, size: int = 11, bold: bool = False) -> None:
         super().__init__()
         self.setBold(bold)
@@ -36,6 +38,8 @@ class Font(QFont):
 
 
 class Styles(StrEnum):
+    """Application-wide stylesheet fragments; ``apply`` merges them onto the app."""
+
     Bottom_Bar_Button = """
             BottomBarButton {
                 background-color: transparent;
@@ -60,10 +64,18 @@ class Styles(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Stretch:
+    """Layout marker that expands by ``val`` (maps to ``addStretch``)."""
+
     val: int = 1
 
 
 class ObjectProperty:
+    """Ready-made widget transformers usable with ``withProperties``.
+
+    Each factory has the shape ``(widget, *args) -> widget`` so the generated
+    properties can be listed on a widget class and applied at construction.
+    """
+
     class SizeProperty:
         @staticmethod
         @_object_property_factory

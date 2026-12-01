@@ -19,6 +19,13 @@ from .events import Event
     "reverse",
 )
 class MutableList[T](list[T]):
+    """``list`` subclass that emits ``contentChanged`` after every mutation.
+
+    Every mutating method (``append``, ``pop``, ``__setitem__``, ...) is
+    intercepted and re-emits the list itself, which makes it easy to bind the
+    list to a repository or a reactive view.
+    """
+
     def __init__(
         self,
         data: Iterable[T] | None = None,

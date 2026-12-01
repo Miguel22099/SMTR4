@@ -30,6 +30,12 @@ type ms = int
 
 
 class BoxLayoutMixin:
+    """Shared behaviour for ``Row``/``Column`` layouts.
+
+    ``setup`` appends widgets, layouts, spacers and stretches in one pass,
+    honouring the per-item ``_stretch``/``_alignment`` hints when present.
+    """
+
     _stretch = 0
 
     def setup(
@@ -81,13 +87,21 @@ class BoxLayoutMixin:
 
 
 class WidgetPropsMixin:
+    """Fluent, chainable configuration API for widgets.
+
+    Every ``with*``/``on*``/``...By`` method mutates the underlying widget and
+    returns ``self``, so configuration reads top-to-bottom. Reactive methods
+    (``enabledBy``, ``textBy``, ...) subscribe the widget to an event and
+    detach the subscription automatically when the widget is destroyed.
+    """
+
     @property
     def _widget(self) -> QWidget:
         assert isinstance(self, QWidget)
         return self
 
     def _bind(self, event: Any, callback: Action[...]) -> None:
-        """Suscribe un callback al evento y limpia la conexión al destruir el widget."""
+        """Subscribes ``callback`` to ``event`` and cleans it up on widget destroy."""
         w = self._widget
 
         def _safe_callback(*args: Any) -> None:
@@ -300,6 +314,8 @@ class WidgetPropsMixin:
 
 
 class ButtonMixin(WidgetPropsMixin):
+    """Click/toggle callbacks for ``QAbstractButton`` subclasses."""
+
     @property
     def _button(self) -> QAbstractButton:
         assert isinstance(self, QAbstractButton)
@@ -323,6 +339,8 @@ class ButtonMixin(WidgetPropsMixin):
 
 
 class SetTextMixin(WidgetPropsMixin):
+    """Widgets whose text can be driven by an event."""
+
     def textBy(self, event: Subscribable[str]) -> Self:
         target = cast(SupportsSetText, cast(object, self))
         self._bind(event, target.setText)
@@ -336,6 +354,8 @@ class SetTextMixin(WidgetPropsMixin):
 
 
 class LineTextMixin(SetTextMixin):
+    """Single-line text input that can also write edits into a ``StateVar``."""
+
     def writeOn(self, state: StateVar[str]) -> Self:
         target = cast(SupportsStrTextChanged, cast(object, self))
         target.textChanged.connect(state.set_value)
@@ -343,6 +363,8 @@ class LineTextMixin(SetTextMixin):
 
 
 class RichTextMixin(SetTextMixin):
+    """Multi-line rich text widget; edits are mirrored as plain text."""
+
     def writeOn(self, state: StateVar[str]) -> Self:
         target = cast(SupportsRichTextChanged, cast(object, self))
         target.textChanged.connect(lambda: state.set_value(target.toPlainText()))
@@ -350,6 +372,8 @@ class RichTextMixin(SetTextMixin):
 
 
 class CheckableMixin(ButtonMixin):
+    """Two-way binding between a checkable button and an event/state."""
+
     def checkBy(self, event: Subscribable[bool]) -> Self:
         target = cast(SupportsSetChecked, cast(object, self))
         self._bind(event, target.setChecked)

@@ -13,6 +13,14 @@ if TYPE_CHECKING:
 
 
 class Json_Repository[T: SupportsJsonTransform]:
+    """JSON-lines persistence for model objects.
+
+    Every record is stored as one JSON object per line (``.jsonl``); the
+    repository serialises via ``item.to_json()`` and rebuilds via
+    ``owner.from_json()``. ``load`` reads everything eagerly while
+    ``lazy_load`` streams records one at a time.
+    """
+
     def __init__(self, owner: type[T], file_path: str) -> None:
         if not file_path.endswith(".jsonl"):
             raise ValueError("file path of a Json_Repository must end with .jsonl")
@@ -203,8 +211,9 @@ class Single_Json_Saver[T]:
 class JsonModel:
     """Base class for dataclasses persisted as one JSON object per line.
 
-    A subclass only needs to declare ``repo_name``; its ``repository`` is
-    created automatically without a metaclass.
+    A subclass only needs to declare ``repo_name`` (the ``.jsonl`` file path);
+    ``__init_subclass__`` turns the class into a dataclass and attaches the
+    matching ``repository`` class attribute.
     """
 
     __abstract_model__: ClassVar[bool] = True

@@ -1,6 +1,5 @@
 from .aliases import Action, Optional
 from .errors import IllegalExpression
-from .intercepted import Intercepted
 from .protocols import (
     EventEmiter,
     HasId,
@@ -23,5 +22,4 @@ __all__ = [
     "Singleton",
     "SupportsComparison",
     "SupportsJsonTransform",
-    "Intercepted",
 ]
