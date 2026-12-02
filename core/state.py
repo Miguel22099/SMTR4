@@ -1,13 +1,10 @@
 from collections.abc import Callable
-from dataclasses import dataclass
 from functools import wraps
 from types import TracebackType
-from typing import Any, dataclass_transform
+from typing import Any
 
 from ..definitions import Action, EventEmiter, Null, SupportsComparison
 from .converters import Interval
-from .decorators import before_init
-from .events import Event
 
 
 class StateVar[S]:
@@ -191,85 +188,11 @@ class SilencedSignal:
         self._event.emit = self._ev
 
 
-class Signal[**P]:
-    """Declares the event that fires when the attribute named ``name`` changes.
-
-    Used together with :func:`Mutable` / :func:`MutableDataclass`::
-
-        @MutableDataclass
-        class Book:
-            titleChanged = Signal[str]("title")
-            title: str
-
-    Each instance exposes ``self.<declaration name>`` as a real ``Event``,
-    while the value lives in the regular dataclass field (``title``).
-    """
-
-    def __init__(self, name: str | None = None) -> None:
-        self.name = name
-
-    def connect(self, slot: Callable[P, Any]):
-        raise RuntimeError("Signal is a descriptor, use the instance event instead")
-
-    def emit(self, *args: P.args, **kwargs: P.kwargs):
-        raise RuntimeError("Signal is a descriptor, use the instance event instead")
-
-    def disconnect(self, slot: Callable[P, Any]):
-        raise RuntimeError("Signal is a descriptor, use the instance event instead")
-
-
-def _make_property(signal_name: str, attr_name: str) -> property:
-    private_name = f"_{attr_name}"
-
-    def getter(self: Any) -> Any:
-        return getattr(self, private_name)
-
-    def setter(self: Any, new: Any) -> None:
-        setattr(self, private_name, new)
-        getattr(self, signal_name).emit(new)
-
-    return property(getter, setter)
-
-
-def Mutable[T](cls: type[T]) -> type[T]:
-    """Turns every ``Signal`` declaration into a change-notifying property."""
-
-    signals: dict[str, Signal[Any]] = {}
-    for base in reversed(cls.__mro__):
-        for name, val in base.__dict__.items():
-            if isinstance(val, Signal):
-                signals[name] = val
-
-    if not signals:
-        return cls
-
-    for name, signal in signals.items():
-        if signal.name is not None:
-            setattr(cls, signal.name, _make_property(name, signal.name))
-
-    def init_events(self: Any) -> None:
-        for name in signals:
-            setattr(self, name, Event())
-
-    before_init(init_events)(cls)
-    return cls
-
-
-@dataclass_transform()
-def MutableDataclass[T](cls: type[T]) -> type[T]:
-    """Applies :func:`Mutable` on top of a regular dataclass."""
-
-    return Mutable(dataclass(cls))
-
-
 __all__ = [
     "ChainedState",
     "ComputedState",
     "IntervalStateVar",
-    "Mutable",
-    "MutableDataclass",
     "Remember",
-    "Signal",
     "SilencedSignal",
     "StateVar",
     "StateVarTuple",

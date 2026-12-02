@@ -1,3 +1,3 @@
-from . import core, data, definitions
+from . import core, data, definitions, descriptors
 
-__all__ = ["core", "data", "definitions"]
+__all__ = ["core", "data", "definitions", "descriptors"]
