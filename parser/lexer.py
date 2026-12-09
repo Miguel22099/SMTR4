@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+import io
+import tokenize
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class LexToken:
+    type: int
+    value: str
+    start: int
+    end: int
+
+
+class Lexer:
+    def __init__(self, source: str):
+        self.source = source
+
+        self._line_offsets = [0]
+
+        for line in source.splitlines(keepends=True):
+            self._line_offsets.append(self._line_offsets[-1] + len(line))
+
+    def _offset(self, position: tuple[int, int]) -> int:
+        line, column = position
+        return self._line_offsets[line - 1] + column
+
+    def tokenize(self) -> list[LexToken]:
+        try:
+            tokens = tokenize.generate_tokens(io.StringIO(self.source).readline)
+
+            return [
+                LexToken(
+                    token.type,
+                    token.string,
+                    self._offset(token.start),
+                    self._offset(token.end),
+                )
+                for token in tokens
+            ]
+
+        except tokenize.TokenError as error:
+            message, position = error.args
+            line, column = position
+
+            raise SyntaxError(f"{message} (línea {line}, columna {column})") from error
