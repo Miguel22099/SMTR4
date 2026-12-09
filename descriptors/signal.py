@@ -1,6 +1,6 @@
 from typing import Any
 
-from ..core import Event
+from ..core import Event, Remember
 from .base import Descriptor
 
 
@@ -16,11 +16,12 @@ class Signal[**P](Descriptor, Event[P]):
     as assigned by ``__set_name__``.
     """
 
-    __slots__ = ("attribute",)
+    __slots__ = ("attribute", "remember")
 
-    def __init__(self, attribute: str | None = None) -> None:
+    def __init__(self, attribute: str | None = None, remember: bool = True) -> None:
         super().__init__()
         self.attribute = attribute
+        self.remember = remember
 
     def prepare_class(self, cls: type) -> None:
         if self.attribute is None:
@@ -33,7 +34,7 @@ class Signal[**P](Descriptor, Event[P]):
         )
 
     def create(self, instance: Any, /) -> Event[P]:
-        return Event()
+        return Remember(Event()) if self.remember else Event()
 
 
 def _make_property(signal_name: str, attribute: str) -> property:
