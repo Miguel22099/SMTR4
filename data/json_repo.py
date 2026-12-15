@@ -1,10 +1,12 @@
 """JSON-backed repositories and models."""
 
 import json
+import os
+import warnings
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Self, dataclass_transform
+from typing import TYPE_CHECKING, Any, ClassVar, IO, Self, dataclass_transform
 
 from ..core.collections import MutableList
 from ..core.generators import Counter
@@ -12,6 +14,39 @@ from ..definitions import SupportsJsonTransform
 
 if TYPE_CHECKING:
     from _typeshed import SupportsRichComparison
+
+
+def _atomic_write(path: str, write: Callable[[IO[str]], None]) -> None:
+    """Write a whole file atomically: sibling temp file plus ``os.replace``.
+
+    A crash mid-write only damages the temporary file, so the target can never
+    be observed truncated.
+    """
+
+    target = Path(path)
+    temporary = target.with_name(f"{target.name}.tmp")
+
+    try:
+        with open(temporary, "w", encoding="utf-8") as handle:
+            write(handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _parse_line[T: SupportsJsonTransform](
+    owner: type[T], line: str, number: int, path: str
+) -> T | None:
+    """Parse one JSON line, warning and returning ``None`` when it is corrupt."""
+
+    try:
+        return owner.from_json(json.loads(line))
+    except (KeyError, ValueError, TypeError):
+        warnings.warn(f"skipping corrupt JSON line {number} in {path}")
+        return None
 
 
 class Json_Repository[T: SupportsJsonTransform]:
@@ -30,9 +65,11 @@ class Json_Repository[T: SupportsJsonTransform]:
         self._owner = owner
 
     def save(self, data: Sequence[T]) -> None:
-        with open(self._path, "w", encoding="utf-8") as f:
+        def write(handle: IO[str]) -> None:
             for item in data:
-                f.write(json.dumps(item.to_json()) + "\n")
+                handle.write(json.dumps(item.to_json()) + "\n")
+
+        _atomic_write(self._path, write)
 
     def add(self, item: T) -> None:
         with open(self._path, "a", encoding="utf-8") as f:
@@ -59,22 +96,34 @@ class Json_Repository[T: SupportsJsonTransform]:
         return deleted
 
     def load(self) -> list[T]:
+        records: list[T] = []
+
         try:
             with open(self._path, "r", encoding="utf-8") as f:
-                return [
-                    self._owner.from_json(json.loads(line))
-                    for line in f
-                    if line.strip()
-                ]
+                for number, line in enumerate(f, start=1):
+                    if not line.strip():
+                        continue
+
+                    item = _parse_line(self._owner, line, number, self._path)
+
+                    if item is not None:
+                        records.append(item)
         except FileNotFoundError:
             return []
+
+        return records
 
     def lazy_load(self) -> Iterator[T]:
         try:
             with open(self._path, "r", encoding="utf-8") as f:
-                for line in f:
-                    if line.strip():
-                        yield self._owner.from_json(json.loads(line))
+                for number, line in enumerate(f, start=1):
+                    if not line.strip():
+                        continue
+
+                    item = _parse_line(self._owner, line, number, self._path)
+
+                    if item is not None:
+                        yield item
         except FileNotFoundError:
             return
 
@@ -188,17 +237,27 @@ class Single_Json_Saver[T]:
         return value
 
     def save(self, data: T | Sequence[T]) -> None:
-        with open(self._path, "w", encoding="utf-8") as f:
-            json.dump(self._freeze(data), f, indent=2)
+        payload = self._freeze(data)
+
+        _atomic_write(self._path, lambda handle: json.dump(payload, handle, indent=2))
 
     def save_tuple(self, *data: T) -> None:
         self.save(data)
 
     def _load_json(self) -> Any | None:
+        """Read the stored document.
+
+        A missing file yields ``None``. Corrupt JSON also yields ``None`` but
+        emits a warning, so the two cases remain distinguishable by the caller.
+        """
+
         try:
             with open(self._path, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError):
+        except FileNotFoundError:
+            return None
+        except (json.JSONDecodeError, ValueError):
+            warnings.warn(f"corrupt JSON document in {self._path}")
             return None
 
     def load(self) -> T | None:
@@ -238,7 +297,11 @@ class JsonModel:
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> Self:
-        return cls(**data)
+        """Rebuild the model, dropping keys that the schema no longer declares."""
+
+        known = {field.name for field in fields(cls)}
+
+        return cls(**{key: value for key, value in data.items() if key in known})
 
 
 __all__ = ["Json_Repository", "Json_list", "JsonModel", "Single_Json_Saver"]
