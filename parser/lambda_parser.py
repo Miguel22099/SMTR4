@@ -7,7 +7,7 @@ import textwrap
 import tokenize
 from dataclasses import dataclass
 
-from .lexer import Lexer
+from .lexer import Lexer, LexToken
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,13 +66,62 @@ def parse_parameters(source: str) -> tuple[str, ...]:
     return tuple(arg.arg for arg in args.args)
 
 
+def _string_mask(tokens: list[LexToken]) -> list[bool]:
+    """Mark every token that belongs to an f-string or t-string.
+
+    Both families are masked, delimiters included, so braces inside an
+    interpolation are never mistaken for a dict/set literal or an extended
+    lambda. The depth counter also covers nested strings.
+    """
+
+    starts = {
+        getattr(tokenize, "FSTRING_START", -1),
+        getattr(tokenize, "TSTRING_START", -1),
+    }
+    ends = {
+        getattr(tokenize, "FSTRING_END", -1),
+        getattr(tokenize, "TSTRING_END", -1),
+    }
+
+    masked = [False] * len(tokens)
+    depth = 0
+
+    for index, token in enumerate(tokens):
+        if token.type in starts:
+            depth += 1
+
+        elif token.type in ends and depth > 0:
+            depth -= 1
+            masked[index] = True
+            continue
+
+        if depth > 0:
+            masked[index] = True
+
+    return masked
+
+
+def _line_number(source: str, offset: int) -> int:
+    """Translate an absolute source offset into a 1-based line number."""
+
+    return source.count("\n", 0, offset) + 1
+
+
 def parse(source: str) -> ParsedSource:
-    """Scan ``source`` for ``{params -> body}`` lambdas, skipping nested ones."""
+    """Scan ``source`` for ``{params -> body}`` lambdas, skipping nested ones.
+
+    F-strings and t-strings are left untouched, and a balanced brace group
+    without a top-level ``->`` is reported as an unsupported dict/set literal.
+    """
 
     tokens = Lexer(source).tokenize()
+    masked = _string_mask(tokens)
     lambdas: list[LambdaExpression] = []
 
     for index, token in enumerate(tokens):
+        if masked[index]:
+            continue
+
         if token.type != tokenize.OP or token.value != "{":
             continue
 
@@ -80,7 +129,10 @@ def parse(source: str) -> ParsedSource:
         arrow = None
         closing = None
 
-        for current in tokens[index + 1 :]:
+        for offset, current in enumerate(tokens[index + 1 :], start=index + 1):
+            if masked[offset]:
+                continue
+
             if current.type != tokenize.OP:
                 continue
 
@@ -109,12 +161,16 @@ def parse(source: str) -> ParsedSource:
             continue
 
         if arrow is None:
-            parameters = ()
-            body = source[token.end : closing.start]
-        else:
-            parameter_source = source[token.end : arrow.start].strip()
-            parameters = parse_parameters(parameter_source)
-            body = source[arrow.end : closing.start]
+            line = _line_number(source, token.start)
+
+            raise SyntaxError(
+                "Los literales de diccionario o conjunto con {} no están "
+                f"soportados en .pykt (línea {line}); usá dict(...) o set(...)"
+            )
+
+        parameter_source = source[token.end : arrow.start].strip()
+        parameters = parse_parameters(parameter_source)
+        body = source[arrow.end : closing.start]
 
         lambdas.append(
             LambdaExpression(

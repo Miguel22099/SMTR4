@@ -10,6 +10,7 @@ import json
 import marshal
 import struct
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from types import CodeType, ModuleType
 
@@ -135,7 +136,7 @@ class SMTR4Loader(importlib.abc.Loader):
             self._save_cache(cache_path, code, source_hash)
 
         module.__file__ = str(self.path)
-        module.__cached__ = str(cache_path)
+        setattr(module, "__cached__", str(cache_path))
 
         exec(code, module.__dict__)
 
@@ -146,7 +147,7 @@ class SMTR4Finder(importlib.abc.MetaPathFinder):
     def find_spec(
         self,
         fullname: str,
-        path: list[str] | None = None,
+        path: Sequence[str] | None = None,
         target: ModuleType | None = None,
     ):
         module_name = fullname.rpartition(".")[2]
@@ -174,12 +175,17 @@ class SMTR4Finder(importlib.abc.MetaPathFinder):
             if package_path.is_file():
                 loader = SMTR4Loader(package_path)
 
-                return importlib.machinery.ModuleSpec(
+                spec = importlib.machinery.ModuleSpec(
                     fullname,
                     loader,
                     origin=str(package_path),
                     is_package=True,
                 )
+
+                spec.submodule_search_locations = [str(package_path.parent)]
+                spec.has_location = True
+
+                return spec
 
         return None
 
