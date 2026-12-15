@@ -1,12 +1,44 @@
 """Application bootstrap: QApplication, main window and screen navigation."""
 
 from collections.abc import Callable
-from typing import Any, Literal, overload
+from dataclasses import dataclass, field
+from typing import Any
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QDialog
+from shiboken6 import isValid
 
+from ..core.functional import first
 from ..definitions import Singleton
 from .widgets import MainWindow, QWidget, ScreenManager
+
+
+@dataclass(frozen=True, slots=True, repr=False, eq=False)
+class ApplicationWidget:
+    name: str
+    widget: Callable[[], QDialog]
+    # A dialog with no parent is owned by Python: keeping only a local
+    # reference lets shiboken destroy it as soon as ``show`` returns.
+    _open: set[QDialog] = field(default_factory=set, init=False, compare=False)
+
+    def _track(self, w: QDialog) -> None:
+        self._open.add(w)
+        w.finished.connect(lambda _result: self._open.discard(w))
+        w.destroyed.connect(lambda *_: self._open.discard(w))
+
+    def show(self) -> None:
+        """Open the dialog non-modally and return immediately."""
+        w = self.widget()
+        self._track(w)
+        w.show()
+
+    def exec(self) -> int:
+        """Open the dialog modally, blocking until it closes."""
+        w = self.widget()
+        self._track(w)
+        try:
+            return w.exec()
+        finally:
+            self._open.discard(w)
 
 
 class Application(Singleton):
@@ -18,30 +50,47 @@ class Application(Singleton):
         self._app = QApplication()
         self._screenManager = ScreenManager()
         self._mainWindow = MainWindow().withCentralWidget(self._screenManager)
-
-    @overload
-    def screen(
-        self, *, lazy: Literal[False] = ..., name: None | str = ...
-    ) -> Callable[[Callable[[], QWidget]], Callable[[], QWidget]]: ...
-
-    @overload
-    def screen(
-        self, *, lazy: Literal[True], name: None = ...
-    ) -> Callable[[Callable[[], QWidget]], Callable[[], QWidget]]: ...
+        self._dialogs: list[ApplicationWidget] = []
 
     def screen(
-        self, *, lazy: bool = False, name: str | None = None
+        self, *, lazy: bool = False
     ) -> Callable[[Callable[[], QWidget]], Callable[[], QWidget]]:
-        """Register a screen from a factory, optionally lazy and named."""
+        """Register a screen from a factory, optionally lazy.
+
+        A lazy screen reconstructs every time it is shown.
+        """
 
         def wrapper(func: Callable[[], QWidget]) -> Callable[[], QWidget]:
             w = func if lazy else func()
-            if name is not None and isinstance(w, QWidget):
-                w.setObjectName(name)
             self._screenManager.addScreen(w)
             return func
 
         return wrapper
+
+    def dialog(
+        self, name: str
+    ) -> Callable[[Callable[[], QDialog]], Callable[[], QDialog]]:
+        def wrapper(func: Callable[[], QDialog]) -> Callable[[], QDialog]:
+            self._dialogs.append(ApplicationWidget(name, func))
+            return func
+
+        return wrapper
+
+    def _dialog(self, name: str) -> ApplicationWidget:
+        w = first(self._dialogs, lambda x: x.name == name)
+        if w is None:
+            raise KeyError(
+                f"{name} is not a valid widget name, valid: {', '.join(x.name for x in self._dialogs)}"
+            )
+        return w
+
+    def showDialog(self, name: str) -> Callable[[], None]:
+        """Gets the a function capable of show the widget with this name"""
+        return self._dialog(name).show
+
+    def execDialog(self, name: str) -> Callable[[], int]:
+        """Gets a function that opens the dialog modally and returns its result."""
+        return self._dialog(name).exec
 
     def mainScreenSetup(
         self, func: Callable[[MainWindow], Any]
@@ -76,7 +125,13 @@ class Application(Singleton):
         if not self._running:
             raise RuntimeError("Use 'run' before a restart")
 
-        self._screenManager = ScreenManager(*self._screenManager._screens)
+        screens = self._screenManager.content
+        self._screenManager = ScreenManager(*screens)
+
+        for screen in screens:
+            if isinstance(screen, QWidget) and isValid(screen):
+                screen.setParent(self._screenManager)
+
         self._mainWindow.destroy()
         self._mainWindow.setCentralWidget(self._screenManager)
         self._mainWindow.show()

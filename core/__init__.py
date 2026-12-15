@@ -25,6 +25,7 @@ from .events import Event, Holder, MessageEvent, SimpleEvent, Transaction
 from .filters import Filter, TextFilter
 from .functional import (
     abs_path,
+    first,
     flatten,
     money_format,
     percentage_format,
@@ -74,6 +75,7 @@ __all__ = [
     "abs_path",
     "coerce_in",
     "debug",
+    "first",
     "flatten",
     "frozen",
     "intercept_method_call",

@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QFormLayout,
     QGridLayout,
     QHBoxLayout,
@@ -62,6 +64,92 @@ type DropdownItem[T] = str | tuple[str, T]
 
 class MWidget(QWidget, WidgetPropsMixin):
     """Bare ``QWidget`` with the fluent configuration mixin attached."""
+
+
+class Dialog(QDialog, WidgetPropsMixin):
+    """QDialog with chainable helpers to build its content and button row.
+
+    Content goes into an internal ``Column``; buttons live in a
+    ``QDialogButtonBox`` wired to ``accept``/``reject`` and always kept last.
+    """
+
+    def __init__(self, *content: LayoutItem, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._body = Column()
+        self._body.setContentsMargins(12, 12, 12, 12)
+        self.setLayout(self._body)
+        self._buttonBox: QDialogButtonBox | None = None
+        if content:
+            self.withContent(*content)
+
+    @property
+    def buttonBox(self) -> QDialogButtonBox:
+        """The dialog's button row, created and wired on first access."""
+        if self._buttonBox is None:
+            box = QDialogButtonBox(self)
+            box.accepted.connect(self.accept)
+            box.rejected.connect(self.reject)
+            self._body.addWidget(box)
+            self._buttonBox = box
+        return self._buttonBox
+
+    def _buttons_last(self) -> None:
+        if self._buttonBox is not None:
+            self._body.removeWidget(self._buttonBox)
+            self._body.addWidget(self._buttonBox)
+
+    def withLayout(self, layout: QLayout) -> Self:
+        """Append a layout to the dialog body."""
+        self._body.setup(layout)
+        self._buttons_last()
+        return self
+
+    def withContent(self, *content: LayoutItem, spacing: int = 10) -> Self:
+        """Append widgets/layouts to the dialog body."""
+        self._body.setup(*content, spacing=spacing)
+        self._buttons_last()
+        return self
+
+    def withButtons(self, *buttons: QDialogButtonBox.StandardButton) -> Self:
+        """Add standard buttons (``Ok``, ``Cancel``, ...) to the button row."""
+        box = self.buttonBox
+        current = box.standardButtons()
+        for button in buttons:
+            current |= button
+        box.setStandardButtons(current)
+        self._buttons_last()
+        return self
+
+    def withButton(
+        self,
+        button: QAbstractButton,
+        role: QDialogButtonBox.ButtonRole = QDialogButtonBox.ButtonRole.AcceptRole,
+    ) -> Self:
+        """Add a custom button with the given role."""
+        self.buttonBox.addButton(button, role)
+        return self
+
+    def withOkButton(self, button: QAbstractButton | None = None) -> Self:
+        """Add an OK button wired to ``accept``; defaults to an empty ``Button``."""
+        return self.withButton(
+            button if button is not None else Button(),
+            QDialogButtonBox.ButtonRole.AcceptRole,
+        )
+
+    def withCancelButton(self, button: QAbstractButton | None = None) -> Self:
+        """Add a Cancel button wired to ``reject``; defaults to an empty ``Button``."""
+        return self.withButton(
+            button if button is not None else Button(),
+            QDialogButtonBox.ButtonRole.RejectRole,
+        )
+
+    def withOkCancel(
+        self,
+        ok: QAbstractButton | None = None,
+        cancel: QAbstractButton | None = None,
+    ) -> Self:
+        """Add both OK and Cancel buttons in one call."""
+        return self.withOkButton(ok).withCancelButton(cancel)
 
 
 class Container(QWidget, WidgetPropsMixin):
@@ -465,6 +553,10 @@ class ScreenManager(MWidget):
     @property
     def canGoForward(self) -> bool:
         return self.index + 1 < len(self._screens)
+
+    @property
+    def content(self) -> list[ScreenEntry]:
+        return self._screens
 
     def _is_lazy(self, idx: int) -> bool:
         return not isinstance(self._screens[idx], QWidget)
@@ -989,6 +1081,7 @@ __all__ = [
     "CheckBoxGroup",
     "Column",
     "Container",
+    "Dialog",
     "Dropdown",
     "Image",
     "ImageState",

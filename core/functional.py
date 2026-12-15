@@ -1,7 +1,7 @@
 """Small functional utilities."""
 
 import os
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 
 def money_format(val: int) -> str:
@@ -30,10 +30,15 @@ def abs_path(base: str, path: str) -> str:
     return os.path.join(basedir, path)
 
 
+def first[T](data: Iterable[T], criteria: Callable[[T], bool]) -> T | None:
+    return next(filter(criteria, data), None)
+
+
 __all__ = [
     "abs_path",
     "flatten",
     "money_format",
     "percentage_format",
     "remove_duplicates",
+    "first",
 ]
