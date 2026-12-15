@@ -1,3 +1,6 @@
-from . import core, widgets
+"""Material-style PySide6 widgets and application bootstrap."""
 
-__all__ = ["core", "widgets"]
+from . import core, widgets
+from .application import Application
+
+__all__ = ["Application", "core", "widgets"]
