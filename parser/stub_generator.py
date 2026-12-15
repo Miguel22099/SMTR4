@@ -1,15 +1,21 @@
+"""Generate ``.pyi`` stubs from extended Python source."""
+
 from __future__ import annotations
 
 import ast
+import re
 
 from .transformer import Transformer
 
 
 class StubGenerator(ast.NodeVisitor):
+    """Emit a type stub for transformed source, synthesizing required imports."""
+
     def __init__(self) -> None:
         self.lines: list[str] = []
         self.indent = 0
         self.requires_any = False
+        self.requires_callable = False
 
     def _write(self, source: str) -> None:
         self.lines.append("    " * self.indent + source)
@@ -21,13 +27,42 @@ class StubGenerator(ast.NodeVisitor):
         self.lines.clear()
         self.indent = 0
         self.requires_any = False
+        self.requires_callable = False
 
         self.visit(tree)
 
-        if self.requires_any:
-            self.lines.insert(0, "from typing import Any")
+        self._insert_imports()
 
         return "\n".join(self.lines) + "\n"
+
+    def _insert_imports(self) -> None:
+        imports: list[str] = []
+
+        if self.requires_callable and self._needs_import("Callable"):
+            imports.append("from collections.abc import Callable")
+
+        if self.requires_any and self._needs_import("Any"):
+            imports.append("from typing import Any")
+
+        if not imports:
+            return
+
+        index = 0
+
+        while index < len(self.lines) and self.lines[index].lstrip().startswith(
+            "from __future__"
+        ):
+            index += 1
+
+        self.lines[index:index] = imports
+
+    def _needs_import(self, name: str) -> bool:
+        pattern = re.compile(rf"\b{re.escape(name)}\b")
+
+        return not any(
+            line.lstrip().startswith(("import ", "from ")) and pattern.search(line)
+            for line in self.lines
+        )
 
     def visit_Import(self, node: ast.Import) -> None:
         self._write(ast.unparse(node))
@@ -113,45 +148,14 @@ class StubGenerator(ast.NodeVisitor):
         self._write(f"class {node.name}{suffix}:")
         self.indent += 1
 
-        helpers = {
-            statement.name
-            for statement in node.body
-            if isinstance(
-                statement,
-                (ast.FunctionDef, ast.AsyncFunctionDef),
-            )
-            and statement.name.startswith("__extended_lambda_")
-        }
-
         initial_size = len(self.lines)
 
         for statement in node.body:
-            if (
-                isinstance(
-                    statement,
-                    (ast.FunctionDef, ast.AsyncFunctionDef),
-                )
-                and statement.name in helpers
-            ):
+            if isinstance(
+                statement,
+                (ast.FunctionDef, ast.AsyncFunctionDef),
+            ) and statement.name.startswith("__extended_lambda_"):
                 continue
-
-            if isinstance(statement, ast.Assign):
-                if (
-                    isinstance(statement.value, ast.Name)
-                    and statement.value.id in helpers
-                ):
-                    for target in statement.targets:
-                        if isinstance(target, ast.Name):
-                            self._write(f"{target.id}: Any")
-                    continue
-
-            if isinstance(statement, ast.AnnAssign):
-                if (
-                    isinstance(statement.value, ast.Name)
-                    and statement.value.id in helpers
-                ):
-                    self.visit_AnnAssign(statement)
-                    continue
 
             self.visit(statement)
 
@@ -159,6 +163,21 @@ class StubGenerator(ast.NodeVisitor):
             self._write("...")
 
         self.indent -= 1
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        if not self._is_extended_lambda(node.value):
+            return
+
+        self.requires_callable = True
+        self.requires_any = True
+
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                self._write(f"{target.id}: Callable[..., Any]")
+
+    @staticmethod
+    def _is_extended_lambda(node: ast.expr) -> bool:
+        return isinstance(node, ast.Name) and node.id.startswith("__extended_lambda_")
 
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         if isinstance(node.target, ast.Name):
@@ -169,3 +188,6 @@ class StubGenerator(ast.NodeVisitor):
 
     def visit_TypeAlias(self, node: ast.TypeAlias) -> None:
         self._write(ast.unparse(node))
+
+
+__all__ = ["StubGenerator"]
