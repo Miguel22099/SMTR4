@@ -1,6 +1,7 @@
 """Singleton sentinel types such as :data:`Null`."""
 
-from typing import Final, Literal, Self
+from functools import wraps
+from typing import Any, Final, Literal, Self
 
 from .aliases import Optional
 
@@ -9,11 +10,23 @@ class Singleton:
     """Base class whose subclasses always resolve to one shared instance."""
 
     _instance: Optional[Self] = None
+    _initialized: bool = False
 
     def __new__(cls) -> Self:
         if cls._instance is None:
             cls._instance = super().__new__(cls)
         return cls._instance
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        init = cls.__init__
+
+        @wraps(init)
+        def once_init[**P](self: Self, *args: P.args, **kwargs: P.kwargs) -> None:
+            if not cls._initialized:
+                cls._initialized = True
+                init(self, *args, **kwargs)
+
+        setattr(cls, "__init__", once_init)
 
 
 class NullType(Singleton):

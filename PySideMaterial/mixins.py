@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QSpacerItem,
     QWidget,
 )
+from shiboken6 import isValid
 
 from ..core.state import ComputedState, StateVar
 from ..definitions import Action, Optional
@@ -110,7 +111,11 @@ class WidgetPropsMixin:
             try:
                 callback(*args)
             except RuntimeError:
-                pass
+                # The only case worth ignoring: the target C++ object is gone.
+                if not isValid(w):
+                    return
+
+                raise
 
         sub = event.connect(_safe_callback)
         if callable(sub):
@@ -240,9 +245,7 @@ class WidgetPropsMixin:
             w.setDisabled(disabled)
             return self
 
-        combined = ComputedState(
-            *conditions, converter=lambda *_: all(x.value for x in conditions)
-        )
+        combined = ComputedState(*conditions, converter=lambda *values: all(values))
 
         refs: list[Any] = getattr(w, "_reactive_refs", [])
         refs.append(combined)
@@ -250,6 +253,20 @@ class WidgetPropsMixin:
 
         w.setEnabled(combined.value)
         self._bind(combined, w.setEnabled)
+
+        def _release(*_: Any) -> None:
+            # Detach from the shared condition states and drop the strong ref.
+            combined.dispose()
+            try:
+                refs.remove(combined)
+            except ValueError:
+                pass
+
+        if isValid(w):
+            w.destroyed.connect(ignore_args_exec(_release))
+        else:
+            _release()
+
         return self
 
     def executeIn(self, action: Action[[]], time: ms) -> Self:
@@ -281,8 +298,6 @@ class WidgetPropsMixin:
 
         if not isinstance(app, QApplication):
             raise RuntimeError("An existing QApplication is required")
-
-        app.setQuitOnLastWindowClosed(False)
 
         cls._app_instance = app
         w = cast(QWidget, cast(object, cls()))

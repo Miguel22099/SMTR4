@@ -1,49 +1,53 @@
 """Application bootstrap: QApplication, main window and screen navigation."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from typing import Any, Literal, overload
 
 from PySide6.QtWidgets import QApplication
 
+from ..definitions import Singleton
 from .widgets import MainWindow, QWidget, ScreenManager
 
 
-@dataclass(slots=True, frozen=True)
-class Application:
+class Application(Singleton):
     """Owns the ``QApplication``, the main window and the screen manager."""
 
-    __app: QApplication = field(init=False, default_factory=QApplication)
-    __mainWindow: MainWindow = field(init=False, default_factory=MainWindow)
-    __screenManager: ScreenManager = field(init=False, default_factory=ScreenManager)
+    def __init__(self) -> None:
+        self.__app = QApplication()
+        self.__mainWindow = MainWindow()
+        self.__screenManager = ScreenManager()
 
     @overload
     def screen(
         self, *, lazy: Literal[False] = ..., name: None | str = ...
-    ) -> Callable[[Callable[[], QWidget]], None]: ...
+    ) -> Callable[[Callable[[], QWidget]], Callable[[], QWidget]]: ...
 
     @overload
     def screen(
         self, *, lazy: Literal[True], name: None = ...
-    ) -> Callable[[Callable[[], QWidget]], None]: ...
+    ) -> Callable[[Callable[[], QWidget]], Callable[[], QWidget]]: ...
 
     def screen(
         self, *, lazy: bool = False, name: str | None = None
-    ) -> Callable[[Callable[[], QWidget]], None]:
+    ) -> Callable[[Callable[[], QWidget]], Callable[[], QWidget]]:
         """Register a screen from a factory, optionally lazy and named."""
 
-        def wrapper(func: Callable[[], QWidget]) -> None:
+        def wrapper(func: Callable[[], QWidget]) -> Callable[[], QWidget]:
             w = func if lazy else func()
             if name is not None and isinstance(w, QWidget):
                 w.setObjectName(name)
             self.__screenManager.addScreen(w)
+            return func
 
         return wrapper
 
-    def mainScreenSetup(self, func: Callable[[MainWindow], Any]) -> None:
+    def mainScreenSetup(
+        self, func: Callable[[MainWindow], Any]
+    ) -> Callable[[MainWindow], Any]:
         """Run ``func`` against the main window to configure it."""
 
         func(self.__mainWindow)
+        return func
 
     def run(self) -> None:
         """Show the main window and enter the Qt event loop."""
