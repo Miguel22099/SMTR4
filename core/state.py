@@ -5,7 +5,7 @@ from functools import wraps
 from types import TracebackType
 from typing import Any
 
-from ..definitions import Action, EventEmiter, Null, SupportsComparison
+from ..definitions import Action, EventEmiter, Null, Observable, SupportsComparison
 from .converters import Interval
 
 
@@ -97,21 +97,50 @@ class ComputedState[S](StateVar[S]):
     """State derived from other observable states.
 
     The value is recomputed with ``converter`` every time any of the source
-    states emits, so it always mirrors their current contents.
+    states emits, so it always mirrors their current contents. ``converter``
+    receives the current *values* of the sources, in the order they were given.
     """
 
-    def __init__[*TS](self, *vars: *TS, converter: Callable[[*TS], S]) -> None:
+    def __init__(
+        self,
+        *vars: Observable[Any],
+        converter: Callable[..., S],
+    ) -> None:
+        for position, var in enumerate(vars, start=1):
+            if not isinstance(var, Observable):
+                raise TypeError(
+                    f"El argumento {position} de ComputedState "
+                    f"({type(var).__name__!r}) no es observable: "
+                    "se esperaba un estado con ``value``, ``connect`` y "
+                    "``disconnect``."
+                )
+
+        self._bindings: list[tuple[Observable[Any], Callable[[Any], None]]] = []
+
         def compute() -> S:
-            return converter(*vars)
+            return converter(*(var.value for var in vars))
 
         super().__init__(compute())
-        for var in vars:
-            if isinstance(var, EventEmiter):
 
-                def bind(*_: Any) -> None:
-                    self.set_value(compute())
+        for source in vars:
+            # A dedicated closure per source so ``dispose`` can disconnect each
+            # binding individually and only once.
+            def bind(_value: Any) -> None:
+                self.set_value(compute())
 
-                var.connect(bind)
+            source.connect(bind)
+            self._bindings.append((source, bind))
+
+    def dispose(self) -> None:
+        """Detaches every listener this state registered on its sources.
+
+        After ``dispose`` the source emissions no longer update this state. The
+        call is idempotent: calling it again is a no-op.
+        """
+        bindings, self._bindings = self._bindings, []
+
+        for source, bind in bindings:
+            source.disconnect(bind)
 
 
 class ChainedState[S](StateVar[S]):

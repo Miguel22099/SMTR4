@@ -26,6 +26,26 @@ class HasValue[T = object](Protocol):
 
 
 @runtime_checkable
+class Observable[T](Protocol):
+    """A value holder whose listeners are notified when the value changes.
+
+    Unlike :class:`EventEmiter`, this guarantees the object also exposes the
+    current ``value`` and can detach a listener, which is what derived states
+    need to read their sources and to clean themselves up.
+    """
+
+    @property
+    def value(self) -> T: ...
+
+    @value.setter
+    def value(self, new: T) -> None: ...
+
+    def connect(self, listener: Action[T], /) -> None: ...
+
+    def disconnect(self, listener: Action[T], /) -> None: ...
+
+
+@runtime_checkable
 class SupportsJsonTransform(Protocol):
     """Round-trip JSON (de)serialisation contract."""
 
@@ -64,6 +84,7 @@ __all__ = [
     "FunctionWithExtras",
     "HasId",
     "HasValue",
+    "Observable",
     "SupportsComparison",
     "SupportsJsonTransform",
 ]

@@ -20,6 +20,11 @@ class Descriptor(ABC):
         self.declared_on: type | None = None
         self.name: str = ""
 
+        # Cooperative: in a mixed MRO (e.g. ``Signal`` also derives from the
+        # ``Event`` dataclass) this runs the next ``__init__``, which
+        # initializes inherited dataclass state.
+        super().__init__()
+
     def __set_name__(self, owner: type, name: str) -> None:
         self.declared_on = owner
         self.name = name

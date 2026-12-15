@@ -8,7 +8,7 @@ from typing import Any, Concatenate
 from ..definitions import Action
 from ..definitions.protocols import FunctionWithExtras
 
-logging.basicConfig(level=logging.DEBUG, format="%(levelname)s:%(name)s:%(message)s")
+logger = logging.getLogger(__name__)
 
 
 def intercept_method_call[**P, S, R](
@@ -121,7 +121,6 @@ def debug[**P, T](func: Callable[P, T]) -> Callable[P, T]:
 
     Arguments and results are logged verbatim, so avoid it on sensitive data.
     """
-    logger = logging.getLogger(func.__module__)
 
     def inner(*args: P.args, **kwargs: P.kwargs) -> T:
         val = func(*args, **kwargs)

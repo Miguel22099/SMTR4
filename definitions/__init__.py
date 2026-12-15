@@ -7,6 +7,7 @@ from .protocols import (
     FunctionWithExtras,
     HasId,
     HasValue,
+    Observable,
     SupportsComparison,
     SupportsJsonTransform,
 )
@@ -19,6 +20,7 @@ __all__ = [
     "HasId",
     "HasValue",
     "IllegalExpression",
+    "Observable",
     "Null",
     "Nullable",
     "NullType",
