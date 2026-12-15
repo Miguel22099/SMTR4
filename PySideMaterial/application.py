@@ -12,10 +12,12 @@ from .widgets import MainWindow, QWidget, ScreenManager
 class Application(Singleton):
     """Owns the ``QApplication``, the main window and the screen manager."""
 
+    _running: bool = False
+
     def __init__(self) -> None:
-        self.__app = QApplication()
-        self.__mainWindow = MainWindow()
-        self.__screenManager = ScreenManager()
+        self._app = QApplication()
+        self._screenManager = ScreenManager()
+        self._mainWindow = MainWindow().withCentralWidget(self._screenManager)
 
     @overload
     def screen(
@@ -36,7 +38,7 @@ class Application(Singleton):
             w = func if lazy else func()
             if name is not None and isinstance(w, QWidget):
                 w.setObjectName(name)
-            self.__screenManager.addScreen(w)
+            self._screenManager.addScreen(w)
             return func
 
         return wrapper
@@ -46,29 +48,38 @@ class Application(Singleton):
     ) -> Callable[[MainWindow], Any]:
         """Run ``func`` against the main window to configure it."""
 
-        func(self.__mainWindow)
+        func(self._mainWindow)
         return func
 
     def run(self) -> None:
         """Show the main window and enter the Qt event loop."""
-
-        self.__mainWindow.show()
-        self.__app.exec()
+        self._running = True
+        self._mainWindow.show()
+        self._app.exec()
 
     def goTo(self, index: int) -> None:
         """Navigate to the screen at ``index``."""
 
-        self.__screenManager.setIndex(index)
+        self._screenManager.setIndex(index)
 
     def nextScreen(self) -> None:
         """Advance to the next screen."""
 
-        self.__screenManager.nextScreen()
+        self._screenManager.nextScreen()
 
     def prevScreen(self) -> None:
         """Go back to the previous screen."""
 
-        self.__screenManager.prevScreen()
+        self._screenManager.prevScreen()
+
+    def restart(self) -> None:
+        if not self._running:
+            raise RuntimeError("Use 'run' before a restart")
+
+        self._screenManager = ScreenManager(*self._screenManager._screens)
+        self._mainWindow.destroy()
+        self._mainWindow.setCentralWidget(self._screenManager)
+        self._mainWindow.show()
 
 
 __all__ = ["Application"]

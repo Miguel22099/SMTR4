@@ -491,6 +491,10 @@ class ScreenManager(MWidget):
 
         if not has_pending_lazy and isinstance(screen, QWidget):
             self._stack.addWidget(screen)
+        elif self._stack.count() == 0:
+            # A lazily-created leading screen must be materialized right away,
+            # otherwise the empty stack paints nothing until navigation happens.
+            self._materialize_next()
         return self
 
     def nextScreen(self) -> None:
@@ -517,6 +521,13 @@ class ScreenManager(MWidget):
 
     def setIndex(self, index: int, /) -> None:
         target = max(0, min(index, len(self._screens) - 1))
+
+        # With a lazy first screen the stack starts empty and ``index`` already
+        # reports 0, so the loops below would be no-ops. Materialize the leading
+        # screen first so navigating to 0 actually shows something.
+        if self._stack.count() == 0 and self._screens:
+            self._materialize_next()
+
         while self.index < target:
             self.nextScreen()
         while self.index > target:
