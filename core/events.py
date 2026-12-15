@@ -1,3 +1,5 @@
+"""Typed event and multicast primitives."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -74,7 +76,7 @@ class MessageEvent[T, **R = []]:
 
 
 @dataclass(eq=False)
-class Event[**P]:
+class Event[**P = []]:
     """Typed multicast callback.
 
     Listeners receive exactly the positional/keyword arguments passed to
