@@ -1,3 +1,5 @@
+"""Class decorators that apply descriptor processing."""
+
 from dataclasses import dataclass
 from typing import Any, dataclass_transform
 

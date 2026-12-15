@@ -1,3 +1,5 @@
+"""Core Qt helpers: fonts, styles, stretches and properties."""
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -21,6 +23,8 @@ def _object_property_factory[**P, L: QWidget](
 def ignore_args_exec[**P, R](
     func: Callable[P, R], *args: P.args, **kwargs: P.kwargs
 ) -> Callable[..., R]:
+    """Bind ``args``/``kwargs`` to ``func`` and ignore any runtime arguments."""
+
     def wrapper(*_args: Any, **_kwargs: Any) -> R:
         return func(*args, **kwargs)
 
@@ -102,3 +106,12 @@ class ObjectProperty:
         ) -> W:
             w.setContentsMargins(left, right, top, bottom)
             return w
+
+
+__all__ = [
+    "Font",
+    "ObjectProperty",
+    "Stretch",
+    "Styles",
+    "ignore_args_exec",
+]

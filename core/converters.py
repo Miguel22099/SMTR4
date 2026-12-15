@@ -1,3 +1,5 @@
+"""Value conversion helpers: safe conversion, intervals and pipes."""
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, cast, overload
@@ -18,6 +20,8 @@ def safe_convert[T, R](converter: Callable[[R], T], data: R, default: T) -> T: .
 def safe_convert[T, R](
     converter: Callable[[R], T], data: R, default: Nullable[T] = Null
 ) -> Nullable[T]:
+    """Apply ``converter`` to ``data``, returning ``default`` on failure."""
+
     try:
         return converter(data)
     except (ValueError, TypeError):

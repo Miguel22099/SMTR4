@@ -1,3 +1,5 @@
+"""Observable collection types."""
+
 from collections.abc import Iterable
 
 from .decorators import intercept_methods

@@ -1,3 +1,5 @@
+"""Structural typing protocols used across the package."""
+
 from typing import Any, Protocol, Self, overload, runtime_checkable
 
 from .aliases import Action
@@ -59,6 +61,7 @@ class FunctionWithExtras[**P, R](Protocol):
 
 __all__ = [
     "EventEmiter",
+    "FunctionWithExtras",
     "HasId",
     "HasValue",
     "SupportsComparison",

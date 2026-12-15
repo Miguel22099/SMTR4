@@ -1,3 +1,5 @@
+"""Structural protocols for widgets and events."""
+
 from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
@@ -60,3 +62,14 @@ class SupportsRichTextChanged(Protocol):
 # A widget transformer: receives the widget, mutates it and returns it so it can
 # be chained in property lists (see ``ObjectProperty`` factories).
 type ObjectProperty = Callable[[QWidget], QWidget]
+
+
+__all__ = [
+    "EventEmiter",
+    "Subscribable",
+    "SupportsIndex",
+    "SupportsSetChecked",
+    "SupportsSetText",
+    "SupportsRichTextChanged",
+    "SupportsStrTextChanged",
+]

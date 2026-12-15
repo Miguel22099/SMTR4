@@ -1,3 +1,5 @@
+"""SQL-backed repository implementations."""
+
 import sqlite3
 from dataclasses import fields, is_dataclass
 from types import UnionType

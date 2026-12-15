@@ -1,3 +1,5 @@
+"""Tokenize source while tracking absolute character offsets."""
+
 from __future__ import annotations
 
 import io
@@ -7,6 +9,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class LexToken:
+    """A token with its kind, text and absolute start/end offsets."""
+
     type: int
     value: str
     start: int
@@ -14,6 +18,8 @@ class LexToken:
 
 
 class Lexer:
+    """Wrap :mod:`tokenize` and expose tokens with source offsets."""
+
     def __init__(self, source: str):
         self.source = source
 
@@ -45,3 +51,6 @@ class Lexer:
             line, column = position
 
             raise SyntaxError(f"{message} (línea {line}, columna {column})") from error
+
+
+__all__ = ["LexToken", "Lexer"]

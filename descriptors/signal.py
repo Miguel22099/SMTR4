@@ -1,3 +1,5 @@
+"""Signal declaration: a per-instance ``Event`` plus optional watched property."""
+
 from typing import Any
 
 from ..core import Event, Remember

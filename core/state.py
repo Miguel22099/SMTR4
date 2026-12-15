@@ -1,3 +1,5 @@
+"""Observable state containers."""
+
 from collections.abc import Callable
 from functools import wraps
 from types import TracebackType

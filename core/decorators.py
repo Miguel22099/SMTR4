@@ -1,3 +1,5 @@
+"""Function and class decorators."""
+
 import logging
 from collections.abc import Callable
 from functools import wraps
@@ -133,6 +135,8 @@ def debug[**P, T](func: Callable[P, T]) -> Callable[P, T]:
 
 
 def garbage_collector[**P, R](func: Callable[P, R]) -> FunctionWithExtras[P, R]:
+    """Return a transparent wrapper that may later carry extra attributes."""
+
     @wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> R:
         return func(*args, **kwargs)
@@ -196,12 +200,14 @@ def after_call[**P, R](
 
 
 __all__ = [
+    "after_call",
+    "after_init",
+    "before_init",
     "debug",
     "frozen",
+    "garbage_collector",
     "intercept_method_call",
     "intercept_methods",
     "intercept_return",
     "partial_frozen",
-    "after_init",
-    "before_init",
 ]

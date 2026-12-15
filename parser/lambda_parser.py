@@ -1,3 +1,5 @@
+"""Locate extended ``{params -> body}`` lambdas inside Python source."""
+
 from __future__ import annotations
 
 import ast
@@ -10,12 +12,16 @@ from .lexer import Lexer
 
 @dataclass(frozen=True, slots=True)
 class SourcePosition:
+    """Inclusive start and exclusive end offsets in the original source."""
+
     start: int
     end: int
 
 
 @dataclass(frozen=True, slots=True)
 class LambdaExpression:
+    """A parsed extended lambda: its parameters, body and source span."""
+
     parameters: tuple[str, ...]
     body: str
     position: SourcePosition
@@ -31,11 +37,15 @@ class LambdaExpression:
 
 @dataclass(frozen=True, slots=True)
 class ParsedSource:
+    """Original source together with every extended lambda it contains."""
+
     source: str
     lambdas: tuple[LambdaExpression, ...]
 
 
 def parse_parameters(source: str) -> tuple[str, ...]:
+    """Parse a plain parameter list, rejecting defaults and star-args."""
+
     tree = ast.parse(f"def __generated({source}):\n    pass")
 
     function = tree.body[0]
@@ -57,6 +67,8 @@ def parse_parameters(source: str) -> tuple[str, ...]:
 
 
 def parse(source: str) -> ParsedSource:
+    """Scan ``source`` for ``{params -> body}`` lambdas, skipping nested ones."""
+
     tokens = Lexer(source).tokenize()
     lambdas: list[LambdaExpression] = []
 
@@ -119,3 +131,12 @@ def parse(source: str) -> ParsedSource:
         source=source,
         lambdas=tuple(lambdas),
     )
+
+
+__all__ = [
+    "LambdaExpression",
+    "ParsedSource",
+    "SourcePosition",
+    "parse",
+    "parse_parameters",
+]

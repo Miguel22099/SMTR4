@@ -1,3 +1,5 @@
+"""Import hook that loads and caches ``.pykt`` modules."""
+
 from __future__ import annotations
 
 import hashlib
@@ -16,6 +18,8 @@ from .stub_generator import StubGenerator
 
 
 class SMTR4Loader(importlib.abc.Loader):
+    """Loader that compiles a ``.pykt`` source file with bytecode caching."""
+
     CACHE_VERSION = 1
 
     def __init__(self, path: Path) -> None:
@@ -137,6 +141,8 @@ class SMTR4Loader(importlib.abc.Loader):
 
 
 class SMTR4Finder(importlib.abc.MetaPathFinder):
+    """Meta-path finder that resolves ``.pykt`` modules and packages."""
+
     def find_spec(
         self,
         fullname: str,
@@ -179,7 +185,12 @@ class SMTR4Finder(importlib.abc.MetaPathFinder):
 
 
 def install() -> None:
+    """Register the SMTR4 finder once on ``sys.meta_path``."""
+
     if any(isinstance(finder, SMTR4Finder) for finder in sys.meta_path):
         return
 
     sys.meta_path.insert(0, SMTR4Finder())
+
+
+__all__ = ["SMTR4Finder", "SMTR4Loader", "install"]

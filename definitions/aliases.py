@@ -1,3 +1,5 @@
+"""Common type aliases."""
+
 from collections.abc import Callable
 from typing import Any
 

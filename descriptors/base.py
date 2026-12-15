@@ -1,3 +1,5 @@
+"""Descriptor base type and MRO-aware collection."""
+
 from abc import ABC, abstractmethod
 from typing import Any
 

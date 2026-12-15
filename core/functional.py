@@ -1,3 +1,5 @@
+"""Small functional utilities."""
+
 import os
 from collections.abc import Iterable
 

@@ -1,3 +1,5 @@
+"""JSON-backed repositories and models."""
+
 import json
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass

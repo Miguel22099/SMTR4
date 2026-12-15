@@ -1,3 +1,5 @@
+"""Rewrite extended ``{params -> body}`` lambdas into plain functions."""
+
 from __future__ import annotations
 
 import ast
@@ -8,6 +10,8 @@ from .lambda_parser import LambdaExpression, parse
 
 @dataclass(slots=True)
 class Transformer:
+    """Turn each extended lambda into a hoisted ``__extended_lambda_*`` def."""
+
     counter: int = 0
 
     def _name(self, source: str) -> str:
@@ -214,3 +218,6 @@ class _NestedScopeProcessor(ast.NodeTransformer):
     def visit_ClassDef(self, node: ast.ClassDef):
         self.transformer._inject(node.body, self.generated)
         return node
+
+
+__all__ = ["Transformer"]

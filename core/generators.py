@@ -1,3 +1,5 @@
+"""Identifier and name generators."""
+
 import random
 from typing import Self
 

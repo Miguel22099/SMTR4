@@ -1,9 +1,13 @@
+"""Singleton sentinel types such as :data:`Null`."""
+
 from typing import Final, Literal, Self
 
 from .aliases import Optional
 
 
 class Singleton:
+    """Base class whose subclasses always resolve to one shared instance."""
+
     _instance: Optional[Self] = None
 
     def __new__(cls) -> Self:

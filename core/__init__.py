@@ -1,3 +1,5 @@
+"""Core primitives: events, state, converters, decorators and collections."""
+
 from .collections import MutableList
 from .converters import (
     Caster,
