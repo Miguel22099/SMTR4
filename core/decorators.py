@@ -1,14 +1,11 @@
 """Function and class decorators."""
 
-import logging
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, Concatenate
 
-from ..definitions import Action
+from ..definitions import Action, IllegalExpression
 from ..definitions.protocols import FunctionWithExtras
-
-logger = logging.getLogger(__name__)
 
 
 def intercept_method_call[**P, S, R](
@@ -117,16 +114,13 @@ def partial_frozen[**P, T, L](
 
 
 def debug[**P, T](func: Callable[P, T]) -> Callable[P, T]:
-    """Logs the function name, arguments and result at DEBUG level.
-
-    Arguments and results are logged verbatim, so avoid it on sensitive data.
-    """
+    """Logs the function name, arguments and result."""
 
     def inner(*args: P.args, **kwargs: P.kwargs) -> T:
         val = func(*args, **kwargs)
 
-        logger.debug(
-            f"\nfunction: {getattr(func, '__name__', '<Unknown>')}\nargs: {args}\nkwargs: {kwargs}\nresult: {val}\n\n"
+        print(
+            f"\nDebug: function: {getattr(func, '__name__', '<Unknown>')}\nargs: {args}\nkwargs: {kwargs}\nresult: {val}\n\n"
         )
         return val
 
@@ -198,6 +192,14 @@ def after_call[**P, R](
     return decorator
 
 
+def Object[T](cls: type[T]) -> T:
+    """Instant call of the constructor without arguments"""
+    try:
+        return cls()
+    except ValueError:
+        raise IllegalExpression("An object constructor must not accept arguments")
+
+
 __all__ = [
     "after_call",
     "after_init",
@@ -209,4 +211,5 @@ __all__ = [
     "intercept_methods",
     "intercept_return",
     "partial_frozen",
+    "Object",
 ]

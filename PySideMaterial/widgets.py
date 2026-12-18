@@ -3,8 +3,8 @@
 from collections.abc import Callable, Sequence
 from typing import Any, Literal, Self, cast
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QIcon, QKeySequence, QPixmap
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QIcon, QKeySequence, QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractItemView,
@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSizePolicy,
     QStackedLayout,
     QTableWidget,
@@ -64,6 +65,16 @@ type DropdownItem[T] = str | tuple[str, T]
 
 class MWidget(QWidget, WidgetPropsMixin):
     """Bare ``QWidget`` with the fluent configuration mixin attached."""
+
+
+class ClickableContainer(MWidget, ButtonMixin):
+    clicked = Signal()
+
+    def mouseReleaseEvent(self, event: QMouseEvent, /) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            if self.rect().contains(event.position().toPoint()):
+                self.clicked.emit()
+        return super().mouseReleaseEvent(event)
 
 
 class Dialog(QDialog, WidgetPropsMixin):
@@ -1073,12 +1084,26 @@ class MainWindow(QMainWindow, WidgetPropsMixin):
         raise IllegalExpression("MainWindow layout cannot be changed here")
 
 
+class ScrollArea(QScrollArea):
+    def __init__(self, content: QLayout) -> None:
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.content = MWidget().withLayout(content)
+        self.setWidget(self.content)
+
+    def withContentSettings(self, *config: Callable[[MWidget], Any]) -> Self:
+        for setting in config:
+            setting(self.content)
+        return self
+
+
 __all__ = [
     "BottomBar",
     "BottomBarButton",
     "Button",
     "CheckBox",
     "CheckBoxGroup",
+    "ClickableContainer",
     "Column",
     "Container",
     "Dialog",
@@ -1096,6 +1121,7 @@ __all__ = [
     "PlainTextEdit",
     "RadioGroup",
     "Row",
+    "ScrollArea",
     "ScreenManager",
     "Survey",
     "Table",

@@ -12,6 +12,7 @@ from .converters import (
     safe_convert,
 )
 from .decorators import (
+    Object,
     after_init,
     before_init,
     debug,
@@ -86,4 +87,5 @@ __all__ = [
     "percentage_format",
     "remove_duplicates",
     "safe_convert",
+    "Object",
 ]
