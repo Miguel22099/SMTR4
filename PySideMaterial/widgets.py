@@ -67,7 +67,7 @@ class MWidget(QWidget, WidgetPropsMixin):
     """Bare ``QWidget`` with the fluent configuration mixin attached."""
 
 
-class ClickableContainer(MWidget, ButtonMixin):
+class ClickableContainer(MWidget):
     clicked = Signal()
 
     def mouseReleaseEvent(self, event: QMouseEvent, /) -> None:
@@ -75,6 +75,10 @@ class ClickableContainer(MWidget, ButtonMixin):
             if self.rect().contains(event.position().toPoint()):
                 self.clicked.emit()
         return super().mouseReleaseEvent(event)
+
+    def onClick(self, action: Action) -> Self:
+        self.clicked.connect(action)
+        return self
 
 
 class Dialog(QDialog, WidgetPropsMixin):

@@ -196,7 +196,7 @@ def Object[T](cls: type[T]) -> T:
     """Instant call of the constructor without arguments"""
     try:
         return cls()
-    except ValueError:
+    except TypeError:
         raise IllegalExpression("An object constructor must not accept arguments")
 
 
