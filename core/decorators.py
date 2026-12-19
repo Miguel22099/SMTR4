@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from functools import wraps
-from typing import Any, Concatenate
+from typing import Any, Concatenate, dataclass_transform
 
 from ..definitions import Action, IllegalExpression
 from ..definitions.protocols import FunctionWithExtras
@@ -192,6 +192,50 @@ def after_call[**P, R](
     return decorator
 
 
+@dataclass_transform()
+def init_fields[T](cls: type[T]) -> type[T]:
+    """Class decorator: generates ``__init__`` from the class annotations.
+
+    Positional and keyword arguments are assigned to the annotated fields;
+    fields with a class default become optional.
+    """
+
+    anotaciones = list(getattr(cls, "__annotations__", {}).keys())
+
+    def __init__(self: T, *args: Any, **kwargs: Any):
+        if len(args) > len(anotaciones):
+            raise TypeError(
+                f"{cls.__name__}() acepta como máximo {len(anotaciones)} "
+                + f"argumentos posicionales, pero se dieron {len(args)}"
+            )
+
+        asignados = {}
+        for nombre, valor in zip(anotaciones, args):
+            asignados[nombre] = valor
+
+        for nombre, valor in kwargs.items():
+            if nombre in asignados:
+                raise TypeError(
+                    f"{cls.__name__}() recibió múltiples valores para '{nombre}'"
+                )
+            if nombre not in anotaciones:
+                raise TypeError(
+                    f"{cls.__name__}() recibió un argumento inesperado '{nombre}'"
+                )
+            asignados[nombre] = valor
+
+        for campo in anotaciones:
+            if campo in asignados:
+                setattr(self, campo, asignados[campo])
+            elif hasattr(cls, campo):
+                setattr(self, campo, getattr(cls, campo))
+            else:
+                raise TypeError(f"Falta el argumento obligatorio: '{campo}'")
+
+    cls.__init__ = __init__
+    return cls
+
+
 def Object[T](cls: type[T]) -> T:
     """Instant call of the constructor without arguments"""
     try:
@@ -207,6 +251,7 @@ __all__ = [
     "debug",
     "frozen",
     "garbage_collector",
+    "init_fields",
     "intercept_method_call",
     "intercept_methods",
     "intercept_return",

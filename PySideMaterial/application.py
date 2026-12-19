@@ -3,60 +3,21 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, dataclass_transform
+from typing import Any
 
 from PySide6.QtWidgets import QApplication, QDialog, QStackedLayout, QWidget
 
 from ..definitions import Singleton
+from ..core.decorators import init_fields
 from .widgets import MainWindow, MWidget
 
 
-@dataclass_transform()
-def auto_init[T](cls: type[T]) -> type[T]:
-    """Generate ``__init__`` from the class annotations."""
-
-    anotaciones = list(getattr(cls, "__annotations__", {}).keys())
-
-    def __init__(self: T, *args: Any, **kwargs: Any):
-        if len(args) > len(anotaciones):
-            raise TypeError(
-                f"{cls.__name__}() acepta como máximo {len(anotaciones)} "
-                + f"argumentos posicionales, pero se dieron {len(args)}"
-            )
-
-        asignados = {}
-        for nombre, valor in zip(anotaciones, args):
-            asignados[nombre] = valor
-
-        for nombre, valor in kwargs.items():
-            if nombre in asignados:
-                raise TypeError(
-                    f"{cls.__name__}() recibió múltiples valores para '{nombre}'"
-                )
-            if nombre not in anotaciones:
-                raise TypeError(
-                    f"{cls.__name__}() recibió un argumento inesperado '{nombre}'"
-                )
-            asignados[nombre] = valor
-
-        for campo in anotaciones:
-            if campo in asignados:
-                setattr(self, campo, asignados[campo])
-            elif hasattr(cls, campo):
-                setattr(self, campo, getattr(cls, campo))
-            else:
-                raise TypeError(f"Falta el argumento obligatorio: '{campo}'")
-
-    cls.__init__ = __init__
-    return cls
-
-
-@auto_init
+@init_fields
 class ApplicationScreen[**P = []]:
     goto: Callable[P, None]
 
 
-@auto_init
+@init_fields
 class ApplicationDialog[**P = []]:
     show: Callable[P, None]
     exec: Callable[P, int]
@@ -189,4 +150,4 @@ class Application(Singleton):
         main.goto()
 
 
-__all__ = ["Application", "ApplicationDialog", "ApplicationScreen", "auto_init"]
+__all__ = ["Application", "ApplicationDialog", "ApplicationScreen"]
