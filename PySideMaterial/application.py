@@ -1,140 +1,192 @@
-"""Application bootstrap: QApplication, main window and screen navigation."""
+"""Application bootstrap: QApplication, main window, screens and dialogs."""
+
+from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, dataclass_transform
 
-from PySide6.QtWidgets import QApplication, QDialog
-from shiboken6 import isValid
+from PySide6.QtWidgets import QApplication, QDialog, QStackedLayout, QWidget
 
-from ..core.functional import first
 from ..definitions import Singleton
-from .widgets import MainWindow, QWidget, ScreenManager
+from .widgets import MainWindow, MWidget
 
 
-@dataclass(frozen=True, slots=True, repr=False, eq=False)
-class ApplicationWidget:
-    name: str
-    widget: Callable[[], QDialog]
-    # A dialog with no parent is owned by Python: keeping only a local
-    # reference lets shiboken destroy it as soon as ``show`` returns.
-    _open: set[QDialog] = field(default_factory=set, init=False, compare=False)
+@dataclass_transform()
+def auto_init[T](cls: type[T]) -> type[T]:
+    """Generate ``__init__`` from the class annotations."""
 
-    def _track(self, w: QDialog) -> None:
-        self._open.add(w)
-        w.finished.connect(lambda _result: self._open.discard(w))
-        w.destroyed.connect(lambda *_: self._open.discard(w))
+    anotaciones = list(getattr(cls, "__annotations__", {}).keys())
 
-    def show(self) -> None:
-        """Open the dialog non-modally and return immediately."""
-        w = self.widget()
-        self._track(w)
-        w.show()
+    def __init__(self: T, *args: Any, **kwargs: Any):
+        if len(args) > len(anotaciones):
+            raise TypeError(
+                f"{cls.__name__}() acepta como máximo {len(anotaciones)} "
+                + f"argumentos posicionales, pero se dieron {len(args)}"
+            )
 
-    def exec(self) -> int:
-        """Open the dialog modally, blocking until it closes."""
-        w = self.widget()
-        self._track(w)
-        try:
-            return w.exec()
-        finally:
-            self._open.discard(w)
+        asignados = {}
+        for nombre, valor in zip(anotaciones, args):
+            asignados[nombre] = valor
+
+        for nombre, valor in kwargs.items():
+            if nombre in asignados:
+                raise TypeError(
+                    f"{cls.__name__}() recibió múltiples valores para '{nombre}'"
+                )
+            if nombre not in anotaciones:
+                raise TypeError(
+                    f"{cls.__name__}() recibió un argumento inesperado '{nombre}'"
+                )
+            asignados[nombre] = valor
+
+        for campo in anotaciones:
+            if campo in asignados:
+                setattr(self, campo, asignados[campo])
+            elif hasattr(cls, campo):
+                setattr(self, campo, getattr(cls, campo))
+            else:
+                raise TypeError(f"Falta el argumento obligatorio: '{campo}'")
+
+    cls.__init__ = __init__
+    return cls
+
+
+@auto_init
+class ApplicationScreen[**P = []]:
+    goto: Callable[P, None]
+
+
+@auto_init
+class ApplicationDialog[**P = []]:
+    show: Callable[P, None]
+    exec: Callable[P, int]
 
 
 class Application(Singleton):
-    """Owns the ``QApplication``, the main window and the screen manager."""
-
     _running: bool = False
 
     def __init__(self) -> None:
-        self._app = QApplication()
-        self._screenManager = ScreenManager()
-        self._mainWindow = MainWindow().withCentralWidget(self._screenManager)
-        self._dialogs: list[ApplicationWidget] = []
-
-    def screen(
-        self, *, lazy: bool = False
-    ) -> Callable[[Callable[[], QWidget]], Callable[[], QWidget]]:
-        """Register a screen from a factory, optionally lazy.
-
-        A lazy screen reconstructs every time it is shown.
-        """
-
-        def wrapper(func: Callable[[], QWidget]) -> Callable[[], QWidget]:
-            w = func if lazy else func()
-            self._screenManager.addScreen(w)
-            return func
-
-        return wrapper
-
-    def dialog(
-        self, name: str
-    ) -> Callable[[Callable[[], QDialog]], Callable[[], QDialog]]:
-        def wrapper(func: Callable[[], QDialog]) -> Callable[[], QDialog]:
-            self._dialogs.append(ApplicationWidget(name, func))
-            return func
-
-        return wrapper
-
-    def _dialog(self, name: str) -> ApplicationWidget:
-        w = first(self._dialogs, lambda x: x.name == name)
-        if w is None:
-            raise KeyError(
-                f"{name} is not a valid widget name, valid: {', '.join(x.name for x in self._dialogs)}"
-            )
-        return w
-
-    def showDialog(self, name: str) -> Callable[[], None]:
-        """Gets the a function capable of show the widget with this name"""
-        return self._dialog(name).show
-
-    def execDialog(self, name: str) -> Callable[[], int]:
-        """Gets a function that opens the dialog modally and returns its result."""
-        return self._dialog(name).exec
+        self.app = QApplication()
+        self.mainLayout = QStackedLayout()
+        self.mainWindow = MainWindow().withCentralWidget(
+            MWidget().withLayout(self.mainLayout)
+        )
+        self._resets: list[Callable[[], None]] = []
+        self._defaultScreen: ApplicationScreen | None = None
 
     def mainScreenSetup(
         self, func: Callable[[MainWindow], Any]
     ) -> Callable[[MainWindow], Any]:
         """Run ``func`` against the main window to configure it."""
-
-        func(self._mainWindow)
+        func(self.mainWindow)
         return func
 
-    def run(self) -> None:
-        """Show the main window and enter the Qt event loop."""
-        self._running = True
-        self._mainWindow.show()
-        self._app.exec()
+    def temporalScreen[**P](self, screen: Callable[P, QWidget]) -> ApplicationScreen[P]:
+        """Screen that is rebuilt every time it is shown."""
+        last: None | QWidget = None
 
-    def goTo(self, index: int) -> None:
-        """Navigate to the screen at ``index``."""
+        def goto(*args: P.args, **kwargs: P.kwargs) -> None:
+            nonlocal last
+            new = screen(*args, **kwargs)
 
-        self._screenManager.setIndex(index)
+            if last is not None:
+                self.mainLayout.removeWidget(last)
+                last.deleteLater()
 
-    def nextScreen(self) -> None:
-        """Advance to the next screen."""
+            self.mainLayout.addWidget(new)
+            self.mainLayout.setCurrentWidget(new)
+            last = new
 
-        self._screenManager.nextScreen()
+        def reset() -> None:
+            nonlocal last
+            if last is not None:
+                self.mainLayout.removeWidget(last)
+                last.deleteLater()
+                last = None
 
-    def prevScreen(self) -> None:
-        """Go back to the previous screen."""
+        self._resets.append(reset)
+        return ApplicationScreen(goto)
 
-        self._screenManager.prevScreen()
+    def screen(
+        self, screen: Callable[[], QWidget], *, lazy: bool = True
+    ) -> ApplicationScreen:
+        """Screen built once (on first show) and then cached."""
+        created: QWidget | None = None if lazy else screen()
+        if created is not None:
+            self.mainLayout.addWidget(created)
 
-    def restart(self) -> None:
+        def goto() -> None:
+            nonlocal created
+            if created is None:
+                created = screen()
+                self.mainLayout.addWidget(created)
+            self.mainLayout.setCurrentWidget(created)
+
+        def reset() -> None:
+            nonlocal created
+            if created is not None:
+                self.mainLayout.removeWidget(created)
+                created.deleteLater()
+                created = None
+
+        self._resets.append(reset)
+        handle = ApplicationScreen(goto)
+        if self._defaultScreen is None:
+            self._defaultScreen = handle
+        return handle
+
+    def dialog[**P](self, dialog: Callable[P, QDialog]) -> ApplicationDialog[P]:
+        """Dialog factory exposing non-modal ``show`` and modal ``exec``."""
+        buffer = []
+
+        def show(*args: P.args, **kwargs: P.kwargs) -> None:
+            nonlocal buffer
+            d = dialog(*args, **kwargs)
+
+            def cleanup():
+                if d in buffer:
+                    buffer.remove(d)
+                    d.deleteLater()
+
+            def forget(*_: Any) -> None:
+                if d in buffer:
+                    buffer.remove(d)
+
+            d.finished.connect(cleanup)
+            d.destroyed.connect(forget)
+
+            buffer.append(d)
+            d.show()
+
+        def exec(*args: P.args, **kwargs: P.kwargs) -> int:
+            d = dialog(*args, **kwargs)
+            return d.exec()
+
+        return ApplicationDialog(show, exec)
+
+    def run(self, main: ApplicationScreen | None = None) -> None:
+        main = main if main is not None else self._defaultScreen
+        if main is None:
+            raise RuntimeError("Register a screen or pass one to 'run'")
+
+        main.goto()
+        if not self._running:
+            self._running = True
+            self.mainWindow.show()
+            self.app.exec()
+
+    def restart(self, main: ApplicationScreen | None = None) -> None:
+        """Drop the current screens and show ``main`` from scratch."""
         if not self._running:
             raise RuntimeError("Use 'run' before a restart")
 
-        screens = self._screenManager.content
-        self._screenManager = ScreenManager(*screens)
+        main = main if main is not None else self._defaultScreen
+        if main is None:
+            raise RuntimeError("Register a screen or pass one to 'restart'")
 
-        for screen in screens:
-            if isinstance(screen, QWidget) and isValid(screen):
-                screen.setParent(self._screenManager)
-
-        self._mainWindow.destroy()
-        self._mainWindow.setCentralWidget(self._screenManager)
-        self._mainWindow.show()
+        for reset in self._resets:
+            reset()
+        main.goto()
 
 
-__all__ = ["Application"]
+__all__ = ["Application", "ApplicationDialog", "ApplicationScreen", "auto_init"]
