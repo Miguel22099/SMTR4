@@ -33,6 +33,7 @@ class Lexer:
         return self._line_offsets[line - 1] + column
 
     def tokenize(self) -> list[LexToken]:
+        """Return tokens with absolute offsets; tokenizer errors become ``SyntaxError``."""
         try:
             tokens = tokenize.generate_tokens(io.StringIO(self.source).readline)
 

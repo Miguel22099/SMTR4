@@ -70,6 +70,7 @@ class MessageEvent[T, **R = []]:
             listener(package)
 
     def transact(self, value: T, answer: Action[R]) -> None:
+        """Emit a ``Transaction`` so listeners can respond through ``answer``."""
         package = Transaction(value, answer)
         for listener in self._listeners[:]:
             listener(package)
@@ -92,6 +93,11 @@ class Event[**P = []]:
     def connect_cast[S](
         self, listener: Action[[S]], converter: Callable[P, S]
     ) -> Action[P]:
+        """Subscribe ``listener`` receiving ``converter(*args, **kwargs)``.
+
+        Returns the wrapper that was connected so it can be disconnected later.
+        """
+
         def cast(*args: P.args, **kwargs: P.kwargs) -> None:
             data = converter(*args, **kwargs)
             listener(data)
@@ -134,6 +140,8 @@ class SimpleEvent[T]:
     def trigger[**P, S](
         self, func: Callable[Concatenate[T, P], S]
     ) -> Callable[Concatenate[T, P], S]:
+        """Decorator: emit ``self`` after every successful call to ``func``."""
+
         @wraps(func)
         def emiter(s: T, *args: P.args, **kwargs: P.kwargs) -> S:
             val = func(s, *args, **kwargs)

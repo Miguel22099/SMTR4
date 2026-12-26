@@ -49,6 +49,7 @@ class TextFilter:
         return TextFilter(*self.filters, filtered)
 
     def AtStart(self, chars: str) -> "TextFilter":
+        """Strip ``chars`` everywhere except the first character."""
         def filtered(text: str) -> str:
             if not text:
                 return text
@@ -58,6 +59,7 @@ class TextFilter:
         return TextFilter(*self.filters, filtered)
 
     def AtEnd(self, chars: str) -> "TextFilter":
+        """Strip ``chars`` everywhere except the last character."""
         def filtered(text: str) -> str:
             if not text:
                 return text

@@ -49,6 +49,7 @@ class StateVar[S]:
         self._listeners.append(slot)
 
     def derivated_state[R](self, converter: Callable[[S], R]) -> "StateVar[R]":
+        """Return a new state that mirrors this one through ``converter``."""
         new = StateVar(converter(self.value))
 
         def func(val: S) -> None:

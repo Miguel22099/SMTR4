@@ -59,6 +59,7 @@ class Transformer:
         return finder.found
 
     def transform(self, source: str) -> str:
+        """Rewrite every extended lambda into a hoisted function and return the new source."""
         parsed = parse(source)
 
         # Procesamos únicamente las lambdas exteriores.

@@ -21,6 +21,7 @@ class StubGenerator(ast.NodeVisitor):
         self.lines.append("    " * self.indent + source)
 
     def generate(self, source: str) -> str:
+        """Transform ``source`` and return the corresponding ``.pyi`` stub text."""
         transformed = Transformer().transform(source)
         tree = ast.parse(transformed)
 

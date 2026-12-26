@@ -116,6 +116,7 @@ class SMTR4Loader(importlib.abc.Loader):
             pass
 
     def exec_module(self, module: ModuleType) -> None:
+        """Generate the stub if missing, compile (or reuse cached bytecode) and execute."""
         source = self.path.read_bytes()
         source_hash = self._source_hash(source)
 

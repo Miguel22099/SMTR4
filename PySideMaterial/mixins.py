@@ -48,6 +48,7 @@ class BoxLayoutMixin:
         stretch: int = 0,
         margins: tuple[int, int, int, int] = (0, 0, 0, 0),
     ) -> None:
+        """Append widgets/layouts/spacers/stretches, honoring per-item stretch/alignment."""
         assert isinstance(self, QBoxLayout)
 
         self._stretch = stretch
@@ -71,6 +72,7 @@ class BoxLayoutMixin:
 
     @classmethod
     def withProperties[T](cls: type[T], *properties: ObjectProperty) -> type[T]:
+        """Return a subclass that applies ``properties`` in every instance's ``__init__``."""
         assert issubclass(cls, QBoxLayout)
 
         def __init__(self: Any, *args: Any, **kwargs: Any) -> None:
@@ -138,6 +140,7 @@ class WidgetPropsMixin:
         return self
 
     def withWidgetName(self, name: str) -> Self:
+        """Set ``objectName`` and rename any matching ``#oldName`` stylesheet selector."""
         w = self._widget
         old_name = w.objectName()
         w.setObjectName(name)
@@ -176,6 +179,7 @@ class WidgetPropsMixin:
         return self
 
     def enabledBy(self, event: EventEmiter[bool], disabled: bool = True) -> Self:
+        """Mirror an event's boolean payload on the widget's enabled state."""
         w = self._widget
         initial = bool(getattr(event, "value", not disabled))
         w.setEnabled(initial)
@@ -183,6 +187,7 @@ class WidgetPropsMixin:
         return self
 
     def hiddenBy(self, event: EventEmiter[bool], hidden: bool = True) -> Self:
+        """Mirror an event's boolean payload on the widget's hidden state."""
         w = self._widget
         initial = bool(getattr(event, "value", hidden))
         w.setHidden(initial)
@@ -190,6 +195,7 @@ class WidgetPropsMixin:
         return self
 
     def hiddenUntil(self, event: EventEmiter[[]], hidden: bool = True) -> Self:
+        """Start hidden and reveal the widget on the first ``event``."""
         w = self._widget
         w.setHidden(hidden)
         self._bind(event, lambda: w.setHidden(False))
@@ -270,6 +276,7 @@ class WidgetPropsMixin:
         return self
 
     def executeIn(self, action: Action[[]], time: ms) -> Self:
+        """Run ``action`` once after ``time`` ms; the timer cleans itself up."""
         w = self._widget
         timer = QTimer(w)
         timer.singleShot(
@@ -280,6 +287,7 @@ class WidgetPropsMixin:
     def executeInterval(
         self, action: Action[[]], time: ms, name: Optional[str]
     ) -> Self:
+        """Run ``action`` every ``time`` ms; optionally expose the timer as ``widget.<name>``."""
         w = self._widget
         timer = QTimer(w)
         timer.timeout.connect(action)
@@ -290,6 +298,7 @@ class WidgetPropsMixin:
 
     @classmethod
     def runApp(cls) -> None:
+        """Show a ``cls`` instance, apply styles, and run the loop if it created the app."""
         app = QApplication.instance()
         owns_app = app is None
 
@@ -311,6 +320,7 @@ class WidgetPropsMixin:
     def withProperties[T](
         cls: type[T], object_name: str, *properties: ObjectProperty
     ) -> type[T]:
+        """Return a subclass with a fixed ``objectName`` that applies ``properties`` on init."""
         assert issubclass(cls, QWidget)
 
         def __init__(self: Any, *args: Any, **kwargs: Any) -> None:
@@ -359,6 +369,7 @@ class SetTextMixin(WidgetPropsMixin):
     """Widgets whose text can be driven by an event."""
 
     def textBy(self, event: Subscribable[str]) -> Self:
+        """Drive the widget's text from an event/state."""
         target = cast(SupportsSetText, cast(object, self))
         self._bind(event, target.setText)
         return self
@@ -374,6 +385,7 @@ class LineTextMixin(SetTextMixin):
     """Single-line text input that can also write edits into a ``StateVar``."""
 
     def writeOn(self, state: StateVar[str]) -> Self:
+        """Mirror every text edit into ``state``."""
         target = cast(SupportsStrTextChanged, cast(object, self))
         target.textChanged.connect(state.set_value)
         return self
@@ -383,6 +395,7 @@ class RichTextMixin(SetTextMixin):
     """Multi-line rich text widget; edits are mirrored as plain text."""
 
     def writeOn(self, state: StateVar[str]) -> Self:
+        """Mirror every edit into ``state`` as plain text."""
         target = cast(SupportsRichTextChanged, cast(object, self))
         target.textChanged.connect(lambda: state.set_value(target.toPlainText()))
         return self
@@ -392,11 +405,13 @@ class CheckableMixin(ButtonMixin):
     """Two-way binding between a checkable button and an event/state."""
 
     def checkBy(self, event: Subscribable[bool]) -> Self:
+        """Drive the checked state from an event/state."""
         target = cast(SupportsSetChecked, cast(object, self))
         self._bind(event, target.setChecked)
         return self
 
     def checkOn(self, event: EventEmiter[bool]) -> Self:
+        """Publish every toggle to ``event``."""
         target = cast(SupportsSetChecked, cast(object, self))
         target.toggled.connect(event.emit)
         return self

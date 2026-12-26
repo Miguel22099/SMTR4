@@ -96,6 +96,7 @@ class Json_Repository[T: SupportsJsonTransform]:
         return deleted
 
     def load(self) -> list[T]:
+        """Read all records; missing file returns ``[]`` and corrupt lines are warned and skipped."""
         records: list[T] = []
 
         try:
@@ -114,6 +115,7 @@ class Json_Repository[T: SupportsJsonTransform]:
         return records
 
     def lazy_load(self) -> Iterator[T]:
+        """Like ``load`` but yields records as they are parsed."""
         try:
             with open(self._path, "r", encoding="utf-8") as f:
                 for number, line in enumerate(f, start=1):
@@ -128,10 +130,12 @@ class Json_Repository[T: SupportsJsonTransform]:
             return
 
     def bind_repo(self, data: MutableList[T]) -> None:
+        """Fill ``data`` from the file and persist it on every content change."""
         data.extend(self.load())
         data.contentChanged.connect(self.save)
 
     def lazy_bind_repo(self, data: MutableList[T], changes_before_write: int) -> None:
+        """Fill ``data`` and batch saves every ``changes_before_write`` mutations."""
         counter: Counter | None = None
 
         def unbind(_: MutableList[T]) -> None:

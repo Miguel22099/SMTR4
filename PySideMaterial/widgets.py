@@ -68,6 +68,8 @@ class MWidget(QWidget, WidgetPropsMixin):
 
 
 class ClickableContainer(MWidget):
+    """Widget that emits ``clicked`` on a left-button release inside its rect."""
+
     clicked = Signal()
 
     def mouseReleaseEvent(self, event: QMouseEvent, /) -> None:
@@ -228,6 +230,7 @@ class Table(QTableWidget, WidgetPropsMixin):
         self._fitColumns()
 
     def addRow(self, *cells: str, data: Any = None) -> Self:
+        """Append a row, storing ``data`` as its payload in column 0."""
         row = self.rowCount()
         self.insertRow(row)
         for col, text in enumerate(cells):
@@ -593,6 +596,7 @@ class ScreenManager(MWidget):
         return True
 
     def addScreen(self, screen: ScreenEntry) -> Self:
+        """Append a screen; eager widgets are materialized immediately, lazy factories on visit."""
         has_pending_lazy = self._stack.count() < len(self._screens)
         self._screens.append(screen)
 
@@ -612,6 +616,7 @@ class ScreenManager(MWidget):
         self.indexChanged.emit(target)
 
     def prevScreen(self) -> None:
+        """Go back one screen, discarding the current lazy screen so it rebuilds on return."""
         curr = self.index
         if curr <= 0:
             return
@@ -644,6 +649,7 @@ class ScreenManager(MWidget):
         self.setIndex(0)
 
     def insertScreen(self, index: int, screen: ScreenEntry) -> Self:
+        """Insert ``screen`` at ``index``, materializing it if already visited."""
         target = max(0, min(index, len(self._screens)))
         prev_index = self._stack.currentIndex()
         materialized_count = self._stack.count()
@@ -1064,6 +1070,7 @@ class TemporalScreen(MWidget):
         return self
 
     def finish_existence(self) -> None:
+        """Emit ``lifeTimeFinished`` and schedule the widget for deletion."""
         self.setParent(None)
         self.deleteLater()
         self.lifeTimeFinished.emit()
@@ -1085,10 +1092,13 @@ class MainWindow(QMainWindow, WidgetPropsMixin):
         return self
 
     def withLayout(self, layout: QLayout) -> Self:
+        """Not supported; use ``withCentralWidget`` instead."""
         raise IllegalExpression("MainWindow layout cannot be changed here")
 
 
 class ScrollArea(QScrollArea):
+    """Resizable scroll area hosting a widget built from the given layout."""
+
     def __init__(self, content: QLayout) -> None:
         super().__init__()
         self.setWidgetResizable(True)
@@ -1096,6 +1106,7 @@ class ScrollArea(QScrollArea):
         self.setWidget(self.content)
 
     def withContentSettings(self, *config: Callable[[MWidget], Any]) -> Self:
+        """Apply configuration callbacks to the inner content widget."""
         for setting in config:
             setting(self.content)
         return self
