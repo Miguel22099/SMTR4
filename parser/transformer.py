@@ -88,6 +88,12 @@ class Transformer:
             if not body_tree.body:
                 raise SyntaxError("Lambda vacía")
 
+            body = body_tree.body
+            # An extended lambda evaluates its body: a trailing expression is
+            # the result, just like a regular ``lambda``.
+            if isinstance(body[-1], ast.Expr):
+                body[-1] = ast.Return(value=body[-1].value)
+
             args = ast.arguments(
                 posonlyargs=[],
                 args=[ast.arg(arg=parameter) for parameter in block.parameters],
@@ -99,15 +105,13 @@ class Transformer:
             )
 
             function_type = (
-                ast.AsyncFunctionDef
-                if self._is_async(body_tree.body)
-                else ast.FunctionDef
+                ast.AsyncFunctionDef if self._is_async(body) else ast.FunctionDef
             )
 
             function = function_type(
                 name=name,
                 args=args,
-                body=body_tree.body,
+                body=body,
                 decorator_list=[],
             )
 

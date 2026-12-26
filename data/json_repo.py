@@ -232,6 +232,11 @@ class Single_Json_Saver[T]:
     def _freeze(value: Any) -> Any:
         if hasattr(value, "to_json"):
             return value.to_json()
+        if isinstance(value, dict):
+            return {
+                key: Single_Json_Saver._freeze(item)
+                for key, item in value.items()
+            }
         if isinstance(value, (tuple, list)):
             return [Single_Json_Saver._freeze(item) for item in value]  # pyright: ignore[reportUnknownVariableType]
         return value

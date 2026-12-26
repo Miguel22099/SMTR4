@@ -12,7 +12,7 @@ class Singleton:
     _instance: Optional[Self] = None
     _initialized: bool = False
 
-    def __new__(cls) -> Self:
+    def __new__(cls, *args: Any, **kwargs: Any) -> Self:
         if cls._instance is None:
             cls._instance = super().__new__(cls)
         return cls._instance
