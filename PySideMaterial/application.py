@@ -34,6 +34,7 @@ class Application(Singleton):
 
     @classmethod
     def instance(cls) -> Application:
+        """Return the shared application instance (without creating Qt yet)."""
         return cls()
 
     # -- window and configuration ---------------------------------------
@@ -56,14 +57,17 @@ class Application(Singleton):
 
     @property
     def app(self) -> QApplication:
+        """The ``QApplication``, created on first access."""
         return self._ensure_qt()[0]
 
     @property
     def mainWindow(self) -> MainWindow:
+        """The main window, created on first access."""
         return self._ensure_qt()[1]
 
     @property
     def stack(self) -> QStackedWidget:
+        """The screen stack used as the main window's central widget."""
         return self._ensure_qt()[2]
 
     def _ensure_qt(self) -> tuple[QApplication, MainWindow, QStackedWidget]:
@@ -153,18 +157,21 @@ class Application(Singleton):
     def register_cached(
         cls, func: Callable[[], QWidget]
     ) -> Callable[[], None]:
+        """Register a zero-arg factory as a lazy, cached screen."""
         return cls.instance()._make_cached_screen(func)
 
     @classmethod
     def register_temporal(
         cls, func: Callable[P, QWidget]
     ) -> Callable[P, None]:
+        """Register a factory as a screen rebuilt on every call."""
         return cls.instance()._make_temporal_screen(func)
 
     # -- event loop ------------------------------------------------------
 
     @classmethod
     def run(cls, main: Callable[[], None] | None = None) -> int:
+        """Show ``main`` (or the default screen) and start the event loop."""
         return cls.instance()._run(main)
 
     def _run(self, main: Callable[[], None] | None = None) -> int:
@@ -184,6 +191,7 @@ class Application(Singleton):
 
     @classmethod
     def restart(cls, main: Callable[[], None] | None = None) -> None:
+        """Drop all screens and show ``main`` (or the default) from scratch."""
         cls.instance()._restart(main)
 
     def _restart(self, main: Callable[[], None] | None = None) -> None:
