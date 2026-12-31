@@ -1,43 +1,42 @@
-"""Descriptor base type."""
+"""Typed attribute descriptor base."""
 
-from __future__ import annotations
-
-from abc import ABC, abstractmethod
-from typing import Any, overload
+from typing import Self, overload
 
 
-class Descriptor[T = Any](ABC):
-    """Base class for class-body declarations that materialize per instance.
+class Property[T]:
+    """Data descriptor that stores a typed value in ``instance.__dict__``.
 
-    A subclass implements :meth:`create`; accessing the attribute on a class
-    returns the descriptor itself, while accessing it on an instance lazily
-    creates and caches the value in the instance dictionary.
+    Accessing the attribute on a class returns the descriptor itself; accessing
+    it on an instance returns the stored value or raises ``RuntimeError`` when
+    it has not been initialized.
     """
 
-    __slots__ = ("name",)
+    def __init__(self, type: type[T]) -> None: ...
 
     def __set_name__(self, owner: type, name: str) -> None:
         self.name = name
 
-    @abstractmethod
-    def create(self, instance: Any) -> Any: ...
+    def __set__(self, instance: object, value: T) -> None:
+        instance.__dict__[self.name] = value
 
     @overload
-    def __get__(self, instance: None, owner: type) -> Descriptor[T]: ...
+    def __get__(self, instance: None, owner: type) -> Self: ...
 
     @overload
-    def __get__(self, instance: Any, owner: type | None = None) -> T: ...
+    def __get__(self, instance: object, owner: type | None = None) -> T: ...
 
-    def __get__(self, instance: Any, owner: type | None = None) -> Any:
+    def __get__(self, instance: object, owner: type | None = None) -> T | Self:
         if instance is None:
             return self
 
-        try:
-            return instance.__dict__[self.name]
-        except KeyError:
-            value = self.create(instance)
-            instance.__dict__[self.name] = value
-            return value
+        if self.name not in instance.__dict__:
+            raise RuntimeError("This attribute is not initialized")
+
+        return self.getter(instance)
+
+    def getter(self, instance: object) -> T:
+        """Return the value stored for ``instance``."""
+        return instance.__dict__[self.name]
 
 
-__all__ = ["Descriptor"]
+__all__ = ["Property"]
