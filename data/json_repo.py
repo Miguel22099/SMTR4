@@ -85,6 +85,7 @@ class Json_Repository[T: SupportsJsonTransform]:
         return True
 
     def delete_where(self, condition: Callable[[T], bool]) -> int:
+        """Remove every record matching ``condition`` and return how many were removed."""
         data = self.load()
         filtered = [item for item in data if not condition(item)]
 

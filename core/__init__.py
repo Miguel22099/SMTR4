@@ -13,10 +13,12 @@ from .converters import (
 )
 from .decorators import (
     Object,
+    after_call,
     after_init,
     before_init,
     debug,
     frozen,
+    garbage_collector,
     init_fields,
     intercept_method_call,
     intercept_methods,
@@ -47,6 +49,7 @@ from .state import (
 
 __all__ = [
     "Holder",
+    "after_call",
     "after_init",
     "before_init",
     "Transaction",
@@ -80,6 +83,7 @@ __all__ = [
     "first",
     "flatten",
     "frozen",
+    "garbage_collector",
     "init_fields",
     "intercept_method_call",
     "intercept_methods",

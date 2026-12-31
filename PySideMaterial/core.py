@@ -63,6 +63,7 @@ class Styles(StrEnum):
 
     @classmethod
     def apply(cls, app: QApplication) -> None:
+        """Install the combined stylesheet of every style on ``app``."""
         app.setStyleSheet("\n".join(style.value for style in cls))
 
 
@@ -81,6 +82,8 @@ class ObjectProperty:
     """
 
     class SizeProperty:
+        """Widget transformers for size policy and maximum dimensions."""
+
         @staticmethod
         @_object_property_factory
         def SizePolicy(
@@ -99,6 +102,8 @@ class ObjectProperty:
             return w
 
     class Appareance:
+        """Widget transformers for visual appearance."""
+
         @staticmethod
         @_object_property_factory
         def ContentMargins(

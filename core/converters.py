@@ -141,6 +141,7 @@ class Interval[S: SupportsComparison]:
         return False
 
     def fit_interval(self, value: S) -> S:
+        """Clamp ``value`` into ``[min, max]`` and return the result."""
         if value < self.min:
             return self.min
         if value > self.max:

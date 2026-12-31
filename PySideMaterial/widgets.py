@@ -609,6 +609,7 @@ class ScreenManager(MWidget):
         return self
 
     def nextScreen(self) -> None:
+        """Go one screen forward, building a lazy screen on demand; no-op at the end."""
         target = self.index + 1
         if target >= self._stack.count() and not self._materialize_next():
             return
@@ -935,6 +936,7 @@ class Dropdown[T = None](QComboBox, WidgetPropsMixin):
         return self
 
     def writeOn(self, state: StateVar[str]) -> Self:
+        """Keep ``state`` in sync with the currently selected text."""
         self.currentTextChanged.connect(state.set_value)
         return self
 

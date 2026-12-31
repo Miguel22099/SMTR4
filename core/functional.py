@@ -31,6 +31,7 @@ def abs_path(base: str, path: str) -> str:
 
 
 def first[T](data: Iterable[T], criteria: Callable[[T], bool]) -> T | None:
+    """Return the first item matching ``criteria``, or ``None`` if none does."""
     return next(filter(criteria, data), None)
 
 

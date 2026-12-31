@@ -24,6 +24,8 @@ class Transformer:
 
     def _is_async(self, body: list[ast.stmt]) -> bool:
         class AsyncFinder(ast.NodeVisitor):
+            """Detect async syntax without descending into nested functions/lambdas."""
+
             found = False
 
             def visit_Await(self, node: ast.Await) -> None:
