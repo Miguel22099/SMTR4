@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, ParamSpec, overload
+from typing import Any, overload
 
 from PySide6.QtWidgets import QApplication, QStackedWidget, QWidget
 from shiboken6 import isValid
 
 from ..definitions import Singleton
 from .widgets import MainWindow
-
-P = ParamSpec("P")
 
 
 class Application(Singleton):
@@ -116,9 +114,7 @@ class Application(Singleton):
         stack.setCurrentWidget(widget)
         self._temporal = widget
 
-    def _make_cached_screen(
-        self, func: Callable[[], QWidget]
-    ) -> Callable[[], None]:
+    def _make_cached_screen(self, func: Callable[[], QWidget]) -> Callable[[], None]:
         cached: QWidget | None = None
 
         def reset() -> None:
@@ -154,16 +150,12 @@ class Application(Singleton):
     # -- public registration API ----------------------------------------
 
     @classmethod
-    def register_cached(
-        cls, func: Callable[[], QWidget]
-    ) -> Callable[[], None]:
+    def register_cached(cls, func: Callable[[], QWidget]) -> Callable[[], None]:
         """Register a zero-arg factory as a lazy, cached screen."""
         return cls.instance()._make_cached_screen(func)
 
     @classmethod
-    def register_temporal(
-        cls, func: Callable[P, QWidget]
-    ) -> Callable[P, None]:
+    def register_temporal[**P](cls, func: Callable[P, QWidget]) -> Callable[P, None]:
         """Register a factory as a screen rebuilt on every call."""
         return cls.instance()._make_temporal_screen(func)
 
@@ -210,7 +202,7 @@ def Composable(func: Callable[[], QWidget], /) -> Callable[[], None]: ...
 
 
 @overload
-def Composable(
+def Composable[**P](
     *, temporal: bool = False
 ) -> Callable[[Callable[P, QWidget]], Callable[P, None]]: ...
 

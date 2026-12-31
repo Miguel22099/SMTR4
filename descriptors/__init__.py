@@ -1,19 +1,12 @@
 """Descriptor-driven declarative classes.
 
 Declarations declared in the class body (for example :class:`Signal`) are
-materialized as per-instance objects by :func:`declarative` and
-:func:`declarative_dataclass`.
+materialized as per-instance objects by :class:`Declarative`.
 """
 
-from .base import Descriptor, collect_descriptors
-from .decorators import apply_descriptors, declarative, declarative_dataclass
+from .base import Descriptor
+from .declarative import Declarative
 from .signal import Signal
+from .validation import State
 
-__all__ = [
-    "Descriptor",
-    "Signal",
-    "apply_descriptors",
-    "collect_descriptors",
-    "declarative",
-    "declarative_dataclass",
-]
+__all__ = ["Declarative", "Descriptor", "Signal", "State"]

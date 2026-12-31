@@ -3,10 +3,11 @@
 from collections.abc import Callable
 from functools import wraps
 from types import TracebackType
-from typing import Any
+from typing import Any, overload
 
 from ..definitions import Action, EventEmiter, Null, Observable, SupportsComparison
 from .converters import Interval
+from .events import Event
 
 
 class StateVar[S]:
@@ -111,9 +112,9 @@ class ComputedState[S](StateVar[S]):
             if not isinstance(var, Observable):
                 raise TypeError(
                     f"El argumento {position} de ComputedState "
-                    f"({type(var).__name__!r}) no es observable: "
-                    "se esperaba un estado con ``value``, ``connect`` y "
-                    "``disconnect``."
+                    + f"({type(var).__name__!r}) no es observable: "
+                    + "se esperaba un estado con ``value``, ``connect`` y "
+                    + "``disconnect``."
                 )
 
         self._bindings: list[tuple[Observable[Any], Callable[[Any], None]]] = []
@@ -151,35 +152,41 @@ class ChainedState[S](StateVar[S]):
     without recomputing anything.
     """
 
-    def __init__(self, *dependants: EventEmiter[Any], value: S) -> None:
+    def __init__(self, *dependants: EventEmiter[...], value: S) -> None:
         super().__init__(value)
         for item in dependants:
-            item.connect(lambda _: self.emit(self.value))
+            item.connect(lambda _: self.emit(self.value))  # pyright: ignore[ reportUnknownArgumentType, reportUnknownLambdaType]
 
 
-class Remember:
+@overload
+def Remember[**P](event: Event[P]) -> Event[P]: ...
+
+
+@overload
+def Remember[S: EventEmiter[...]](event: S) -> S: ...
+
+
+def Remember(event: Any) -> Any:
     """Wraps an event and drops consecutive emissions with identical payloads.
 
     Usage: ``event = Remember(event)``. The returned object is the same event
     with a deduplicating ``emit``; the first call always goes through.
     """
+    last = Null
+    _emitter = event.emit
 
-    def __new__[S: EventEmiter[Any]](cls, event: S) -> S:
-        last = Null
-        _emitter = event.emit
+    @wraps(event.emit)
+    def emitter(*args: Any, **kwargs: Any) -> None:
+        nonlocal last
+        nonlocal _emitter
+        current = (args, kwargs)
+        if current == last:
+            return
+        last = current
+        _emitter(*args, **kwargs)
 
-        @wraps(event.emit)
-        def emitter(*args: Any, **kwargs: Any) -> None:
-            nonlocal last
-            nonlocal _emitter
-            current = (args, kwargs)
-            if current == last:
-                return
-            last = current
-            _emitter(*args, **kwargs)
-
-        event.emit = emitter
-        return event
+    event.emit = emitter
+    return event
 
 
 class StatusHolder[S]:
@@ -204,7 +211,7 @@ class SilencedSignal:
     original emitter is restored on exit, even if an exception is raised.
     """
 
-    def __init__(self, event: EventEmiter[Any]) -> None:
+    def __init__(self, event: EventEmiter[...]) -> None:
         self._event = event
         self._ev = self._event.emit
 

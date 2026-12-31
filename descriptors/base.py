@@ -1,75 +1,43 @@
-"""Descriptor base type and MRO-aware collection."""
+"""Descriptor base type."""
+
+from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
-
-from ..core import Event
+from typing import Any, overload
 
 
-class Descriptor(ABC):
+class Descriptor[T = Any](ABC):
     """Base class for class-body declarations that materialize per instance.
 
-    A subclass is expected to implement :meth:`create`, which returns the
-    per-instance value, and may override :meth:`prepare_class` to install
-    generated members on the owner class before any instance exists.
+    A subclass implements :meth:`create`; accessing the attribute on a class
+    returns the descriptor itself, while accessing it on an instance lazily
+    creates and caches the value in the instance dictionary.
     """
 
-    __slots__ = ("declared_on", "name")
-
-    def __init__(self) -> None:
-        self.declared_on: type | None = None
-        self.name: str = ""
-
-        # Cooperative: in a mixed MRO (e.g. ``Signal`` also derives from the
-        # ``Event`` dataclass) this runs the next ``__init__``, which
-        # initializes inherited dataclass state.
-        super().__init__()
+    __slots__ = ("name",)
 
     def __set_name__(self, owner: type, name: str) -> None:
-        self.declared_on = owner
         self.name = name
 
-    def __init_subclass__(cls) -> None:
-        super().__init_subclass__()
-
-        def _useless(*_args: Any, **_kwargs: Any) -> None:
-            raise RuntimeError("This is a descriptor. Use the instance object instead.")
-
-        # A descriptor declared in the class body is not the instance object:
-        # calling event/protocol methods on the class-level declaration must
-        # fail loudly instead of silently mutating shared state.
-        for base in Event.__mro__:
-            for name, value in vars(base).items():
-                if (
-                    callable(value)
-                    and not name.startswith("_")
-                    and name not in cls.__dict__
-                ):
-                    setattr(cls, name, _useless)
-
-    def prepare_class(self, cls: type) -> None: ...
-
     @abstractmethod
-    def create(self, instance: Any, /) -> Any: ...
+    def create(self, instance: Any) -> Any: ...
+
+    @overload
+    def __get__(self, instance: None, owner: type) -> Descriptor[T]: ...
+
+    @overload
+    def __get__(self, instance: Any, owner: type | None = None) -> T: ...
+
+    def __get__(self, instance: Any, owner: type | None = None) -> Any:
+        if instance is None:
+            return self
+
+        try:
+            return instance.__dict__[self.name]
+        except KeyError:
+            value = self.create(instance)
+            instance.__dict__[self.name] = value
+            return value
 
 
-def collect_descriptors(cls: type) -> dict[str, Descriptor]:
-    """Collect descriptor declarations honoring MRO overrides.
-
-    Later definitions win; a non-descriptor attribute in a subclass hides the
-    inherited descriptor of the same name.
-    """
-
-    descriptors: dict[str, Descriptor] = {}
-
-    for base in reversed(cls.__mro__):
-        for name, value in vars(base).items():
-            if isinstance(value, Descriptor):
-                descriptors[name] = value
-            else:
-                descriptors.pop(name, None)
-
-    return descriptors
-
-
-__all__ = ["Descriptor", "collect_descriptors"]
+__all__ = ["Descriptor"]

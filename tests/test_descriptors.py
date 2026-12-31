@@ -2,24 +2,14 @@
 
 from __future__ import annotations
 
-import dataclasses
-
 import pytest
 
 from SMTR4.core.events import Event
-from SMTR4.descriptors import (
-    Descriptor,
-    Signal,
-    apply_descriptors,
-    collect_descriptors,
-    declarative,
-    declarative_dataclass,
-)
+from SMTR4.descriptors import Declarative, Descriptor, Signal
 
 
 class Constant(Descriptor):
     def __init__(self, value: object) -> None:
-        super().__init__()
         self.value = value
         self.created = 0
 
@@ -30,34 +20,44 @@ class Constant(Descriptor):
 
 class TestDescriptorBase:
     def test_cannot_instantiate_without_create(self):
-        class Incomplete(Descriptor):
+        class Incomplete(Descriptor):  # pyright: ignore[reportImplicitAbstractClass]
             pass
 
         with pytest.raises(TypeError):
-            Incomplete()  # type: ignore[abstract]
+            Incomplete()  # pyright: ignore[reportAbstractUsage]  # ty: ignore[abstract-class-instantiation]
 
-    def test_set_name_records_owner_and_name(self):
+    def test_set_name_records_name(self):
         descriptor = Constant(1)
 
         class Owner:
             attr = descriptor
 
-        assert descriptor.declared_on is Owner
         assert descriptor.name == "attr"
 
-    def test_class_level_descriptor_calls_fail_loudly(self):
-        class Owner:
+    def test_class_access_returns_descriptor_itself(self):
+        class Owner(Declarative):
             sig = Signal()
 
-        with pytest.raises(RuntimeError, match="This is a descriptor"):
-            Owner.sig.connect(lambda: None)
-
         raw = Signal()
-        with pytest.raises(RuntimeError, match="This is a descriptor"):
-            raw.emit(1)
 
-    def test_collect_descriptors_honors_mro_overrides_and_hiding(self):
-        class Base:
+        class RawOwner(Declarative):
+            sig = raw
+
+        assert Owner.sig is Owner.__dict__["sig"]
+        assert RawOwner.sig is raw
+
+    def test_descriptor_is_lazily_created_on_access(self):
+        class Model(Declarative):
+            constant = Constant(10)
+
+        model = Model.__new__(Model)
+
+        assert model.constant == {"instance": model, "value": 10}
+
+
+class TestDeclarativeCollection:
+    def test_collect_honors_mro_overrides_and_hiding(self):
+        class Base(Declarative):
             kept = Signal()
             hidden = Signal()
 
@@ -65,123 +65,23 @@ class TestDescriptorBase:
             hidden = "plain attribute"
             own = Signal()
 
-        descriptors = collect_descriptors(Child)
+        descriptors = Child._descriptors
 
         assert set(descriptors) == {"kept", "own"}
         assert descriptors["kept"] is Base.__dict__["kept"]
         assert descriptors["own"] is Child.__dict__["own"]
 
-    def test_collect_descriptors_last_descriptor_wins(self):
-        class Base:
+    def test_last_descriptor_wins(self):
+        class Base(Declarative):
             sig = Signal()
 
         class Child(Base):
             sig = Signal()
 
-        assert collect_descriptors(Child)["sig"] is Child.__dict__["sig"]
+        assert Child._descriptors["sig"] is Child.__dict__["sig"]
 
-
-class TestSignal:
-    def test_plain_signal_is_per_instance_event(self):
-        @declarative
-        class Widget:
-            changed = Signal()
-
-        first = Widget()
-        second = Widget()
-
-        assert isinstance(first.changed, Event)
-        assert first.changed is not second.changed
-        assert first.changed is not Widget.__dict__["changed"]
-
-    def test_remember_drops_duplicate_emissions_by_default(self):
-        @declarative
-        class Widget:
-            changed = Signal()
-
-        widget = Widget()
-        seen = []
-        widget.changed.connect(seen.append)
-
-        widget.changed.emit(1)
-        widget.changed.emit(1)
-        widget.changed.emit(2)
-
-        assert seen == [1, 2]
-
-    def test_remember_can_be_disabled(self):
-        @declarative
-        class Widget:
-            changed = Signal(remember=False)
-
-        widget = Widget()
-        seen = []
-        widget.changed.connect(seen.append)
-
-        widget.changed.emit(1)
-        widget.changed.emit(1)
-
-        assert seen == [1, 1]
-
-    def test_signal_attribute_installs_emitting_property(self):
-        @declarative
-        class User:
-            nameChanged = Signal("name")
-
-            def __init__(self, name: str) -> None:
-                self.name = name
-
-        user = User("Ana")
-        seen = []
-        user.nameChanged.connect(seen.append)
-
-        assert user.name == "Ana"
-        assert isinstance(User.__dict__["name"], property)
-
-        user.name = "Bea"
-        assert user.name == "Bea"
-        assert seen == ["Bea"]
-
-        user.name = "Bea"
-        assert seen == ["Bea"]  # remember defaults to True
-
-    def test_signal_attribute_without_remember_emits_repeats(self):
-        @declarative
-        class User:
-            nameChanged = Signal("name", remember=False)
-
-            def __init__(self, name: str) -> None:
-                self.name = name
-
-        user = User("Ana")
-        seen = []
-        user.nameChanged.connect(seen.append)
-
-        user.name = "Bea"
-        user.name = "Bea"
-
-        assert seen == ["Bea", "Bea"]
-
-    def test_declaring_class_does_not_need_explicit_init(self):
-        @declarative
-        class Model:
-            valueChanged = Signal("value")
-
-            value = 0
-
-        model = Model()
-        seen = []
-        model.valueChanged.connect(seen.append)
-
-        model.value = 3
-
-        assert seen == [3]
-
-
-class TestApplyDescriptors:
     def test_descriptors_materialize_per_instance(self):
-        @declarative
-        class Model:
+        class Model(Declarative):
             constant = Constant(10)
             changed = Signal()
 
@@ -193,34 +93,10 @@ class TestApplyDescriptors:
         assert first.constant is not second.constant
         assert Model.__dict__["constant"].created == 2
 
-    def test_apply_descriptors_is_idempotent(self):
-        @declarative
-        class Model:
+    def test_inherited_descriptor_is_initialized_once(self):
+        class Base(Declarative):
             constant = Constant(1)
 
-        returned = apply_descriptors(Model)
-        first = Model()
-        second = Model()
-
-        assert returned is Model
-        assert Model.__dict__["constant"].created == 2
-        assert first.constant["value"] == 1
-
-    def test_apply_descriptors_without_descriptors_marks_class(self):
-        class Plain:
-            pass
-
-        returned = apply_descriptors(Plain)
-
-        assert returned is Plain
-        assert apply_descriptors(Plain) is Plain
-
-    def test_inherited_signal_is_initialized_once(self):
-        @declarative
-        class Base:
-            constant = Constant(1)
-
-        @declarative
         class Child(Base):
             pass
 
@@ -229,22 +105,93 @@ class TestApplyDescriptors:
         assert child.constant == {"instance": child, "value": 1}
         assert Base.__dict__["constant"].created == 1
 
-    def test_declarative_dataclass(self):
-        @declarative_dataclass
-        class Item:
-            name: str
-            changed = Signal("name")
 
-        assert dataclasses.is_dataclass(Item)
-        item = Item("first")
-        seen = []
-        item.changed.connect(seen.append)
+class TestSignal:
+    def test_plain_signal_is_per_instance_event(self):
+        class Widget(Declarative):
+            changed = Signal()
 
-        assert item.name == "first"
-        item.name = "second"
-        assert item.name == "second"
-        assert seen == ["second"]
+        first = Widget()
+        second = Widget()
 
-        other = Item("other")
-        assert other.name == "other"
-        assert other.changed is not item.changed
+        assert isinstance(first.changed, Event)
+        assert first.changed is not second.changed
+        assert first.changed is not Widget.__dict__["changed"]
+
+    def test_default_mode_emits_repeats(self):
+        class Widget(Declarative):
+            changed = Signal[[int]]()
+
+        widget = Widget()
+        seen: list[int] = []
+        widget.changed.connect(seen.append)
+
+        widget.changed.emit(1)
+        widget.changed.emit(1)
+        widget.changed.emit(2)
+
+        assert seen == [1, 1, 2]
+
+    def test_unique_mode_drops_duplicate_emissions(self):
+        class Widget(Declarative):
+            changed = Signal[[int]](mode="unique")
+
+        widget = Widget()
+        seen: list[int] = []
+        widget.changed.connect(seen.append)
+
+        widget.changed.emit(1)
+        widget.changed.emit(1)
+        widget.changed.emit(2)
+
+        assert seen == [1, 2]
+
+    def test_signal_attribute_installs_emitting_property(self):
+        class User(Declarative):
+            nameChanged = Signal[str]("name")
+
+            def __init__(self, name: str) -> None:
+                super().__init__()
+                self.name = name
+
+        user = User("Ana")
+        seen: list[str] = []
+        user.nameChanged.connect(seen.append)
+
+        assert user.name == "Ana"
+        assert isinstance(User.__dict__["name"], property)
+
+        user.name = "Bea"
+        assert user.name == "Bea"
+        assert seen == ["Bea"]
+
+    def test_signal_attribute_in_unique_mode_dedups(self):
+        class User(Declarative):
+            nameChanged = Signal[str]("name", mode="unique")
+
+            def __init__(self, name: str) -> None:
+                super().__init__()
+                self.name = name
+
+        user = User("Ana")
+        seen: list[str] = []
+        user.nameChanged.connect(seen.append)
+
+        user.name = "Bea"
+        user.name = "Bea"
+
+        assert seen == ["Bea"]
+
+    def test_declaring_class_does_not_need_explicit_init(self):
+        class Model(Declarative):
+            valueChanged = Signal[int]("value")
+
+            value = 0
+
+        model = Model()
+        seen: list[int] = []
+        model.valueChanged.connect(seen.append)
+
+        model.value = 3
+
+        assert seen == [3]

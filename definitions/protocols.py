@@ -1,5 +1,6 @@
 """Structural typing protocols used across the package."""
 
+from collections.abc import Callable
 from typing import Any, Protocol, Self, overload, runtime_checkable
 
 from .aliases import Action
@@ -11,11 +12,7 @@ class EventEmiter[**P](Protocol):
 
     def connect(self, listener: Action[P], /) -> None: ...
 
-    @property
-    def emit(self) -> Action[P]: ...
-
-    @emit.setter
-    def emit(self, value: Action[P]) -> None: ...
+    emit: Callable[..., Any]
 
 
 @runtime_checkable
