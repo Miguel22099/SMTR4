@@ -22,6 +22,15 @@ class Signal[T](Property[T]):
 
     def __set__(self, instance: object, value: T) -> None:
         super().__set__(instance, value)
+        self.get_event(instance).emit(value)
+
+    def subscribe[R](self, func: Callable[[T], R]) -> Callable[[T], R]:
+        """Register ``func`` to receive emitted values; returns it as a decorator."""
+        self._subscriptions.append(func)
+        return func
+
+    def get_event(self, instance: object) -> Event[T]:
+        """Return the per-instance event, creating it on first access."""
         if self._event_name not in instance.__dict__:
             event = Event[T]()
 
@@ -29,13 +38,7 @@ class Signal[T](Property[T]):
                 event.connect(slot)
 
             instance.__dict__[self._event_name] = event
-
-        instance.__dict__[self._event_name].emit(value)
-
-    def subscribe[R](self, func: Callable[[T], R]) -> Callable[[T], R]:
-        """Register ``func`` to receive emitted values; returns it as a decorator."""
-        self._subscriptions.append(func)
-        return func
+        return instance.__dict__[self._event_name]
 
 
 __all__ = ["Signal"]

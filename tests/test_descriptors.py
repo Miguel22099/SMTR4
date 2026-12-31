@@ -130,6 +130,24 @@ class TestSignal:
         assert isinstance(first.__dict__["_event_value"], Event)
         assert first.__dict__["_event_value"] is not second.__dict__["_event_value"]
 
+    def test_get_event_returns_per_instance_event(self):
+        class Widget:
+            value = Signal(int)
+
+        first = Widget()
+        second = Widget()
+        first_event = Widget.value.get_event(first)
+
+        assert isinstance(first_event, Event)
+        assert first_event is Widget.value.get_event(first)
+        assert first_event is not Widget.value.get_event(second)
+
+        seen: list[int] = []
+        first_event.connect(seen.append)
+        first.value = 5
+
+        assert seen == [5]
+
     def test_uninitialized_signal_raises(self):
         class Widget:
             value = Signal(int)
