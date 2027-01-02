@@ -1,11 +1,11 @@
-"""Tests for ``SMTR4.descriptors``."""
+"""Tests for ``SMTR4.properties``."""
 
 from __future__ import annotations
 
 import pytest
 
 from SMTR4.core.events import Event
-from SMTR4.descriptors import Property, Readonly, Signal
+from SMTR4.properties import Property, Readonly, Signal
 
 
 class TestProperty:
@@ -154,3 +154,56 @@ class TestSignal:
 
         with pytest.raises(RuntimeError):
             _ = Widget().value
+
+
+class TestMixed:
+    def test_combined_descriptor_merges_operations(self):
+        from SMTR4.properties import Condition, Mixed
+
+        class Model:
+            value = Condition(int, lambda v: v >= 0) | Readonly(int) | Signal(int)
+
+        assert isinstance(Model.__dict__["value"], Mixed)
+
+        seen: list[int] = []
+        Model.value.subscribe(seen.append)
+
+        model = Model()
+        model.value = 1
+
+        assert model.value == 1
+        assert seen == [1]
+
+    def test_condition_and_readonly_enforced(self):
+        from SMTR4.properties import Condition, Readonly
+
+        class Model:
+            value = Condition(int, lambda v: v >= 0) | Readonly(int)
+
+        model = Model()
+
+        with pytest.raises(ValueError):
+            model.value = -1
+
+        model.value = 3
+
+        with pytest.raises(RuntimeError):
+            model.value = 4
+
+        assert model.value == 3
+
+    def test_chained_or_is_associative(self):
+        from SMTR4.properties import Condition, Readonly, Signal
+
+        class Model:
+            value = Signal(int) | Condition(int, lambda v: v > 0) | Readonly(int)
+
+        model = Model()
+        seen: list[int] = []
+        Model.value.subscribe(seen.append)
+        model.value = 2
+
+        with pytest.raises(RuntimeError):
+            model.value = 3
+
+        assert seen == [2]

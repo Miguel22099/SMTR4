@@ -1,4 +1,4 @@
-"""Tests for ``SMTR4.data.LSQL_repo``."""
+"""Tests for ``SMTR4.data.sqlite_repo``."""
 
 from __future__ import annotations
 

@@ -14,7 +14,9 @@ class Signal[T](Property[T]):
     """
 
     def __init__(self, type: type[T]) -> None:
+        super().__init__(type)
         self._subscriptions: list[Callable[[T], Any]] = []
+        self._observable = True
 
     def __set_name__(self, owner: type, name: str) -> None:
         super().__set_name__(owner, name)
@@ -22,7 +24,8 @@ class Signal[T](Property[T]):
 
     def __set__(self, instance: object, value: T) -> None:
         super().__set__(instance, value)
-        self.get_event(instance).emit(value)
+        if self._observable:
+            self.get_event(instance).emit(instance.__dict__[self.name])
 
     def subscribe[R](self, func: Callable[[T], R]) -> Callable[[T], R]:
         """Register ``func`` to receive emitted values; returns it as a decorator."""
